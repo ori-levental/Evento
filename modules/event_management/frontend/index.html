@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evento – ניהול אירועים</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="brand-header">
+            <div class="brand-left">
+                <div class="evento-logo-wrap">
+                    <div class="evento-wordmark" dir="ltr" aria-label="EVENTO">
+                        <span class="cal-e" aria-hidden="true">
+                            <span class="cal-rings"><i></i><i></i></span>
+                            <span class="cal-top"></span>
+                            <span class="cal-grid">
+                                <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                                <b class="lit"></b><b></b><b></b>
+                                <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                                <b class="lit"></b><b></b><b></b>
+                                <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                            </span>
+                        </span>
+                        <span class="word-letter">V</span>
+                        <span class="word-letter">E</span>
+                        <span class="word-letter">N</span>
+                        <span class="word-letter">T</span>
+                        <span class="word-letter">O</span>
+                    </div>
+                    <p class="subtitle">מערכת חכמה לתכנון וניהול אירועים</p>
+                </div>
+            </div>
+            <div class="organizer-box">
+                <label for="active-organizer">מארגן פעיל:</label>
+                <input type="text" id="active-organizer" value="israel.israeli@example.com" onchange="loadEvents()">
+            </div>
+        </header>
+
+        <div id="alert-box" class="alert hidden"></div>
+
+        <!-- SCREEN 1: EVENTS DASHBOARD -->
+        <main id="dashboard-view" class="card">
+            <div class="section-header">
+                <div>
+                    <h2>לוח האירועים שלי (Events Dashboard)</h2>
+                    <p class="muted-text">בחר אירוע קיים לניהול או צור אירוע חדש.</p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openCreateForm()">+ יצירת אירוע חדש</button>
+            </div>
+
+            <div id="events-grid" class="events-grid"></div>
+        </main>
+
+        <!-- SCREEN 2: CREATE / EDIT EVENT FORM -->
+        <section id="event-form-view" class="card hidden">
+            <h2 id="form-title">יצירת אירוע חדש</h2>
+            <form id="event-form" onsubmit="handleSaveEvent(event)">
+                <input type="hidden" id="edit-event-id">
+
+                <div class="form-group">
+                    <label for="event-name">שם האירוע</label>
+                    <input type="text" id="event-name" placeholder="למשל: מסיבת יום הולדת 30 לישראל ישראלי" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event-type">סוג האירוע</label>
+                        <select id="event-type" required>
+                            <option value="Birthday">יום הולדת (Birthday)</option>
+                            <option value="Wedding">חתונה (Wedding)</option>
+                            <option value="Party">מסיבה (Party)</option>
+                            <option value="Family Gathering">מפגש משפחתי (Family Gathering)</option>
+                            <option value="Other">אחר (Other)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="event-date">תאריך האירוע</label>
+                        <input type="date" id="event-date" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="event-attendees">מספר משתתפים מתוכנן</label>
+                    <input type="number" id="event-attendees" min="1" placeholder="100" required>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">שמור אירוע</button>
+                    <button type="button" class="btn btn-outline" onclick="showDashboard()">ביטול וחזרה</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- SCREEN 3: EVENT OVERVIEW -->
+        <section id="event-overview-view" class="card hidden">
+            <div class="section-header">
+                <div>
+                    <span id="overview-badge" class="type-badge">Birthday</span>
+                    <h2 id="overview-name">שם האירוע</h2>
+                </div>
+                <button type="button" class="btn btn-outline" onclick="showDashboard()">← חזרה ללוח האירועים</button>
+            </div>
+
+            <div class="overview-details">
+                <div class="detail-box">
+                    <span class="detail-label">תאריך האירוע</span>
+                    <strong id="overview-date">2026-12-10</strong>
+                </div>
+                <div class="detail-box">
+                    <span class="detail-label">מספר משתתפים מתוכנן</span>
+                    <strong id="overview-attendees">50</strong>
+                </div>
+                <div class="detail-box">
+                    <span class="detail-label">מארגן ראשי</span>
+                    <strong id="overview-organizer">israel.israeli@example.com</strong>
+                </div>
+                <div class="detail-box hidden">
+                    <span class="detail-label">מזהה אירוע</span>
+                    <code id="overview-id">...</code>
+                </div>
+            </div>
+
+            <div class="overview-actions">
+                <button type="button" class="btn btn-secondary" onclick="openEditFromOverview()">ערוך פרטי אירוע</button>
+                <button type="button" class="btn btn-danger" onclick="deleteFromOverview()">מחק אירוע</button>
+            </div>
+        </section>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
+
