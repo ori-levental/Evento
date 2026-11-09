@@ -1,0 +1,429 @@
+"""
+Standalone HTTP Server & JSON API for the unified Evento Frontend:
+- Module 1: User Accounts (Epic 1 -> /api/auth/*)
+- Module 2: Core Event Management (Epic 2 -> /api/events/*)
+- Module 3: Event Collaboration (Epic 10 -> /api/collaboration/*)
+
+Each backend module remains 100% isolated in its own package and SQLite database,
+while this HTTP server routes requests to the respective module handler and serves the unified SPA frontend.
+"""
+
+import json
+import os
+import sys
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import parse_qs, urlparse
+
+# Allow running this file directly via the IDE 'Run' button
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
+
+from modules.event_collaboration.repository import (
+    CollaborationRepository,
+    SQLiteCollaborationRepository,
+)
+from modules.event_collaboration.service import EventCollaborationService
+from modules.event_collaboration.web_server import (
+    EventCollaborationAppContext,
+    handle_api_request as handle_collaboration_api_request,
+)
+from modules.event_management.repository import EventRepository, SQLiteEventRepository
+from modules.event_management.web_server import (
+    EventManagementAppContext,
+    handle_api_request as handle_events_api_request,
+    serialize_event,
+)
+from modules.user_accounts.credential_change import CredentialChangeService
+from modules.user_accounts.models import User
+from modules.user_accounts.repository import SQLiteUserRepository, UserRepository
+from modules.user_accounts.service import AuthenticationError, DuplicateUserError, UserAccountService
+from modules.user_accounts.validators import ValidationError
+
+FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "frontend")
+
+
+def serialize_user(user: User) -> Dict[str, Any]:
+    return {
+        "user_id": user.user_id,
+        "first_name": user.first_name,
+        "last_name": user.last_name,
+        "email": user.email,
+        "created_at": user.created_at.isoformat(),
+    }
+
+
+class UserAccountsAppContext:
+    """
+    Holds the isolated services for User Accounts (Epic 1), Event Management (Epic 2),
+    and Event Collaboration (Epic 10), plus a shared dev email outbox for the UI panel.
+    """
+
+    def __init__(
+        self,
+        repository: Optional[UserRepository] = None,
+        event_repository: Optional[EventRepository] = None,
+        collaboration_repository: Optional[CollaborationRepository] = None,
+    ) -> None:
+        self.sent_emails: List[Dict[str, str]] = []
+
+        def email_sender(to_email: str, subject: str, body: str) -> None:
+            print(f"\n[EMAIL SENT -> {to_email}]\nSubject: {subject}\n{body}\n")
+            self.sent_emails.append(
+                {
+                    "to": to_email,
+                    "subject": subject,
+                    "body": body,
+                }
+            )
+
+        # Module 1: User Accounts (isolated repository & services)
+        self.repository = repository or SQLiteUserRepository("evento_users.db")
+        self.account_service = UserAccountService(
+            repository=self.repository,
+            email_sender=email_sender,
+        )
+        self.credential_service = CredentialChangeService(
+            repository=self.repository,
+            email_sender=email_sender,
+        )
+
+        # Module 2: Core Event Management (isolated repository & service)
+        self.event_ctx = EventManagementAppContext(
+            repository=event_repository or SQLiteEventRepository("evento_events.db")
+        )
+
+        # Module 3: Event Collaboration (isolated repository & service)
+        collab_repo = collaboration_repository or SQLiteCollaborationRepository("evento_collaboration.db")
+        self.collab_ctx = EventCollaborationAppContext(repository=collab_repo)
+        self.collab_ctx.sent_emails = self.sent_emails
+        self.collab_ctx.service = EventCollaborationService(
+            repository=collab_repo,
+            email_sender=email_sender,
+        )
+
+
+def handle_api_request(
+    ctx: UserAccountsAppContext,
+    method: str,
+    path: str,
+    body: Dict[str, Any],
+    auth_token: Optional[str] = None,
+    query_params: Optional[Dict[str, Any]] = None,
+) -> Tuple[int, Dict[str, Any]]:
+    """
+    Pure routing function for /api/auth/*, /api/events/*, and /api/collaboration/* endpoints.
+    Each prefix delegates strictly to its own isolated backend module.
+    """
+    token = auth_token or body.get("session_token", "")
+    path = path.rstrip("/") if path != "/" else path
+    q_params = dict(query_params or {})
+
+    # Delegate /api/events/* to Module 2 (Event Management)
+    if path.startswith("/api/events"):
+        if token and ("organizer_id" not in q_params or not body.get("organizer_id")):
+            try:
+                auth_user = ctx.account_service.get_authenticated_user(token)
+                q_params.setdefault("organizer_id", auth_user.email)
+                if not body.get("organizer_id"):
+                    body = dict(body)
+                    body["organizer_id"] = auth_user.email
+            except AuthenticationError:
+                pass
+
+        # Allow collaborators to view or (if co_organizer) edit a shared event via the unified gateway
+        req_event_id = q_params.get("event_id") or body.get("event_id")
+        req_organizer = (q_params.get("organizer_id") or body.get("organizer_id") or "").strip().lower()
+        if req_event_id and req_organizer:
+            ev_obj = ctx.event_ctx.repository.get_by_id(req_event_id)
+            if ev_obj is not None and ev_obj.organizer_id.lower() != req_organizer:
+                collab_rec = ctx.collab_ctx.repository.get_collaborator(req_event_id, req_organizer)
+                if collab_rec is not None:
+                    if path == "/api/events/detail" and method == "GET":
+                        q_params = dict(q_params)
+                        q_params["organizer_id"] = ev_obj.organizer_id
+                    elif path == "/api/events/update" and method == "POST" and collab_rec.role == "co_organizer":
+                        body = dict(body)
+                        body["organizer_id"] = ev_obj.organizer_id
+
+        return handle_events_api_request(ctx.event_ctx, method, path, q_params, body)
+
+    # Delegate /api/collaboration/* to Module 3 (Event Collaboration)
+    if path.startswith("/api/collaboration"):
+        if token and ("email" not in q_params or not body.get("owner_organizer_id")):
+            try:
+                auth_user = ctx.account_service.get_authenticated_user(token)
+                q_params.setdefault("email", auth_user.email)
+                if not body.get("owner_organizer_id"):
+                    body = dict(body)
+                    body["owner_organizer_id"] = auth_user.email
+            except AuthenticationError:
+                pass
+        status, collab_payload = handle_collaboration_api_request(
+            ctx.collab_ctx, method, path, q_params, body
+        )
+        # Enrich shared-with-me response with event details for the unified frontend
+        if (
+            method == "GET"
+            and path == "/api/collaboration/shared-with-me"
+            and status == HTTPStatus.OK
+            and "shared_events" in collab_payload
+        ):
+            for item in collab_payload["shared_events"]:
+                ev_obj = ctx.event_ctx.repository.get_by_id(item.get("event_id", ""))
+                if ev_obj is not None:
+                    item["event"] = serialize_event(ev_obj)
+        return status, collab_payload
+
+    try:
+        if method == "POST" and path == "/api/auth/register":
+            user = ctx.account_service.register_user(
+                first_name=body.get("first_name", ""),
+                last_name=body.get("last_name", ""),
+                email=body.get("email", ""),
+                password=body.get("password", ""),
+                confirm_password=body.get("confirm_password", ""),
+            )
+            return HTTPStatus.CREATED, {
+                "ok": True,
+                "message": "ההרשמה בוצעה בהצלחה! כעת ניתן להתחבר.",
+                "user": serialize_user(user),
+            }
+
+        if method == "POST" and path == "/api/auth/login":
+            user, session = ctx.account_service.login_with_session(
+                email=body.get("email", ""),
+                password=body.get("password", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": f"ברוך הבא, {user.first_name} {user.last_name}!",
+                "user": serialize_user(user),
+                "session_token": session.session_token,
+            }
+
+        if method == "POST" and path == "/api/auth/logout":
+            ctx.account_service.logout(token)
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "התנתקת מהמערכת בהצלחה.",
+            }
+
+        if method == "GET" and path == "/api/auth/me":
+            user = ctx.account_service.get_authenticated_user(token)
+            return HTTPStatus.OK, {
+                "ok": True,
+                "user": serialize_user(user),
+            }
+
+        if method == "POST" and path == "/api/auth/forgot-password/request":
+            ctx.account_service.request_password_reset(email=body.get("email", ""))
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "קוד אימות בן 6 ספרות נשלח לכתובת האימייל שלך.",
+                "latest_email": ctx.sent_emails[-1] if ctx.sent_emails else None,
+            }
+
+        if method == "POST" and path == "/api/auth/forgot-password/reset":
+            user = ctx.account_service.reset_password_with_code(
+                email=body.get("email", ""),
+                code=body.get("code", ""),
+                new_password=body.get("new_password", ""),
+                confirm_new_password=body.get("confirm_new_password", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "הסיסמה אופסה בהצלחה! כעת ניתן להתחבר עם הסיסמה החדשה.",
+                "user": serialize_user(user),
+            }
+
+        # Direct profile name update (NO verification code required)
+        if method == "POST" and path == "/api/auth/profile/update-name":
+            user = ctx.account_service.get_authenticated_user(token)
+            updated_user = ctx.credential_service.update_name(
+                user_id=user.user_id,
+                first_name=body.get("first_name", ""),
+                last_name=body.get("last_name", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "השם הפרטי ושם המשפחה עודכנו בהצלחה!",
+                "user": serialize_user(updated_user),
+            }
+
+        # Step 1a of changing email/password: Request verification code to email
+        if method == "POST" and path == "/api/auth/credentials/request-code":
+            user = ctx.account_service.get_authenticated_user(token)
+            ctx.credential_service.request_verification_code(user.user_id)
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": f"קוד אישור נשלח למייל {user.email}.",
+                "latest_email": ctx.sent_emails[-1] if ctx.sent_emails else None,
+            }
+
+        # Step 1b of changing email/password: Verify the 6-digit code before navigating to the clean input page
+        if method == "POST" and path == "/api/auth/credentials/verify-code":
+            user = ctx.account_service.get_authenticated_user(token)
+            ctx.credential_service.verify_code(
+                user_id=user.user_id,
+                code=body.get("code", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "הקוד אומת בהצלחה!",
+            }
+
+        # Step 2 (Clean Page - Email): Change email using verified code
+        if method == "POST" and path == "/api/auth/credentials/change-email":
+            user = ctx.account_service.get_authenticated_user(token)
+            updated_user = ctx.credential_service.change_email(
+                user_id=user.user_id,
+                code=body.get("code", ""),
+                new_email=body.get("new_email", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "כתובת האימייל עודכנה בהצלחה!",
+                "user": serialize_user(updated_user),
+            }
+
+        # Step 2 (Clean Page - Password): Change password using verified code
+        if method == "POST" and path == "/api/auth/credentials/change-password":
+            user = ctx.account_service.get_authenticated_user(token)
+            updated_user = ctx.credential_service.change_password(
+                user_id=user.user_id,
+                code=body.get("code", ""),
+                new_password=body.get("new_password", ""),
+                confirm_new_password=body.get("confirm_new_password", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "הסיסמה עודכנה בהצלחה!",
+                "user": serialize_user(updated_user),
+            }
+
+        if method == "POST" and path == "/api/auth/credentials/delete-account":
+            user = ctx.account_service.get_authenticated_user(token)
+            ctx.credential_service.delete_account(
+                user_id=user.user_id,
+                code=body.get("code", ""),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "החשבון נמחק לצמיתות.",
+            }
+
+        if method == "GET" and path == "/api/auth/dev-emails":
+            return HTTPStatus.OK, {
+                "ok": True,
+                "emails": list(reversed(ctx.sent_emails[-10:])),
+            }
+
+        return HTTPStatus.NOT_FOUND, {"ok": False, "error": "נתיב API לא נמצא."}
+
+    except ValidationError as exc:
+        return HTTPStatus.BAD_REQUEST, {
+            "ok": False,
+            "error": "; ".join(exc.errors),
+            "errors": exc.errors,
+        }
+    except DuplicateUserError as exc:
+        return HTTPStatus.CONFLICT, {
+            "ok": False,
+            "error": str(exc),
+        }
+    except AuthenticationError as exc:
+        return HTTPStatus.UNAUTHORIZED, {
+            "ok": False,
+            "error": str(exc),
+        }
+
+
+def create_request_handler(ctx: UserAccountsAppContext):
+    class UserAccountsHTTPRequestHandler(BaseHTTPRequestHandler):
+        def _send_json(self, status_code: int, payload: Dict[str, Any]) -> None:
+            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            self.send_response(status_code)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+
+        def _serve_static(self, rel_path: str, content_type: str) -> None:
+            full_path = os.path.join(FRONTEND_DIR, rel_path)
+            if not os.path.isfile(full_path):
+                self.send_error(HTTPStatus.NOT_FOUND, "File not found")
+                return
+            with open(full_path, "rb") as f:
+                content = f.read()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(content)))
+            self.end_headers()
+            self.wfile.write(content)
+
+        def _extract_bearer_token(self) -> Optional[str]:
+            auth_header = self.headers.get("Authorization", "")
+            if auth_header.startswith("Bearer "):
+                return auth_header[len("Bearer "):].strip()
+            return None
+
+        def do_GET(self) -> None:
+            parsed = urlparse(self.path)
+            path = parsed.path
+            raw_qs = parse_qs(parsed.query)
+            query_params = {k: v[0] for k, v in raw_qs.items() if v}
+
+            if path.startswith("/api/"):
+                status, payload = handle_api_request(
+                    ctx, "GET", path, {}, self._extract_bearer_token(), query_params
+                )
+                self._send_json(status, payload)
+                return
+
+            if path in ("/", "/index.html"):
+                self._serve_static("index.html", "text/html; charset=utf-8")
+            elif path == "/styles.css":
+                self._serve_static("styles.css", "text/css; charset=utf-8")
+            elif path == "/app.js":
+                self._serve_static("app.js", "application/javascript; charset=utf-8")
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
+
+        def do_POST(self) -> None:
+            parsed = urlparse(self.path)
+            raw_qs = parse_qs(parsed.query)
+            query_params = {k: v[0] for k, v in raw_qs.items() if v}
+            length = int(self.headers.get("Content-Length", "0"))
+            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            try:
+                body = json.loads(raw_body) if raw_body else {}
+            except json.JSONDecodeError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "JSON לא תקין."})
+                return
+
+            status, payload = handle_api_request(
+                ctx, "POST", parsed.path, body, self._extract_bearer_token(), query_params
+            )
+            self._send_json(status, payload)
+
+        def log_message(self, format: str, *args: Any) -> None:
+            pass
+
+    return UserAccountsHTTPRequestHandler
+
+
+def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
+    ctx = UserAccountsAppContext()
+    handler_cls = create_request_handler(ctx)
+    server = HTTPServer((host, port), handler_cls)
+    print(f"Evento Unified Server (Modules 1 + 2 + 3) running at http://{host}:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down server...")
+        server.server_close()
+
+
+if __name__ == "__main__":
+    run_server()
