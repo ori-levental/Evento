@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evento – שיתוף צוות ומארגנים</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <header class="brand-header">
+            <div class="evento-logo-wrap">
+                <div class="evento-wordmark" dir="ltr" aria-label="EVENTO">
+                    <span class="cal-e" aria-hidden="true">
+                        <span class="cal-rings"><i></i><i></i></span>
+                        <span class="cal-top"></span>
+                        <span class="cal-grid">
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                            <b class="lit"></b><b></b><b></b>
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                            <b class="lit"></b><b></b><b></b>
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                        </span>
+                    </span>
+                    <span class="word-letter">V</span>
+                    <span class="word-letter">E</span>
+                    <span class="word-letter">N</span>
+                    <span class="word-letter">T</span>
+                    <span class="word-letter">O</span>
+                </div>
+                <p class="subtitle">מערכת חכמה לתכנון וניהול אירועים</p>
+            </div>
+        </header>
+
+        <div id="alert-box" class="alert hidden"></div>
+
+        <!-- ADD COLLABORATOR CARD -->
+        <main class="card">
+            <h2>הוספת מארגן שותף לאירוע</h2>
+            <p class="muted-text">שתף אירוע קיים עם מארגן רשום נוסף באמצעות כתובת האימייל שלו.</p>
+
+            <form id="add-collab-form" onsubmit="handleAddCollaborator(event)">
+                <input type="hidden" id="collab-event-id" value="event-israel-wedding-2027">
+                <div class="form-group">
+                    <label for="collab-owner-email">בעל האירוע הראשי</label>
+                    <input type="email" id="collab-owner-email" value="israel.israeli@example.com" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="collab-target-email">אימייל המארגן השותף להוספה</label>
+                        <input type="email" id="collab-target-email" placeholder="dana.israeli@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="collab-role">הרשאת גישה</label>
+                        <select id="collab-role">
+                            <option value="co_organizer">מארגן שותף (Co-Organizer)</option>
+                            <option value="viewer">צופה בלבד (Viewer)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">שתף אירוע ושלח הזמנה במייל</button>
+            </form>
+        </main>
+
+        <!-- COLLABORATORS LIST FOR SELECTED EVENT -->
+        <section class="card">
+            <div class="section-header">
+                <h3>רשימת שותפים באירוע הנוכחי</h3>
+                <button type="button" class="btn btn-outline" onclick="refreshCollaborators()">רענן רשימה</button>
+            </div>
+            <div id="collaborators-list"></div>
+        </section>
+
+        <!-- DEV EMAILBOX -->
+        <aside class="dev-mailbox card">
+            <div class="dev-mailbox-header">
+                <span>📬 תיבת דואר (סביבת פיתוח - הודעות שיתוף שנשלחו)</span>
+                <button type="button" class="btn-link" onclick="refreshDevEmails()">רענן</button>
+            </div>
+            <div id="dev-emails-list"></div>
+        </aside>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
+
