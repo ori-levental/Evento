@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
+    <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+    <div class="app-container">
+        <!-- BRAND LOGO HEADER -->
+        <header class="brand-header">
+            <div class="evento-logo-wrap">
+                <div class="evento-wordmark" dir="ltr" aria-label="EVENTO">
+                    <span class="cal-e" aria-hidden="true">
+                        <span class="cal-rings"><i></i><i></i></span>
+                        <span class="cal-top"></span>
+                        <span class="cal-grid">
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                            <b class="lit"></b><b></b><b></b>
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                            <b class="lit"></b><b></b><b></b>
+                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
+                        </span>
+                    </span>
+                    <span class="word-letter">V</span>
+                    <span class="word-letter">E</span>
+                    <span class="word-letter">N</span>
+                    <span class="word-letter">T</span>
+                    <span class="word-letter">O</span>
+                </div>
+                <p class="subtitle">מערכת חכמה לתכנון וניהול אירועים</p>
+            </div>
+        </header>
+
+        <!-- TOP TOOLBAR NAVBAR (VISIBLE WHEN LOGGED IN) -->
+        <nav id="top-navbar" class="top-navbar card hidden">
+            <div class="nav-links">
+                <button type="button" id="nav-btn-events" class="nav-btn active" onclick="switchMainModule('events')">
+                    📅 האירועים שלי
+                </button>
+                <button type="button" id="nav-btn-collab" class="nav-btn" onclick="switchMainModule('collab')">
+                    🤝 שיתוף צוות ומארגנים
+                </button>
+                <button type="button" id="nav-btn-account" class="nav-btn" onclick="switchMainModule('account')">
+                    👤 הגדרות חשבון
+                </button>
+            </div>
+            <div class="nav-user-area">
+                <span class="status-pill">מחובר</span>
+                <span id="nav-user-name" class="nav-user-name">Israel Israeli</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="handleLogout()">התנתק</button>
+            </div>
+        </nav>
+
+        <div id="alert-box" class="alert hidden"></div>
+
+        <!-- ==========================================================
+             AUTH VIEWS (BEFORE LOGIN)
+             ========================================================== -->
+
+        <!-- VIEW 1: AUTHENTICATION (LOGIN / REGISTER) -->
+        <main id="auth-view" class="card narrow-card">
+            <div class="tabs">
+                <button id="tab-login" class="tab-btn active" onclick="switchAuthTab('login')">התחברות</button>
+                <button id="tab-register" class="tab-btn" onclick="switchAuthTab('register')">הרשמה חדשה</button>
+            </div>
+
+            <!-- LOGIN FORM -->
+            <form id="login-form" class="form-section" onsubmit="handleLogin(event)">
+                <h2>התחברות למערכת</h2>
+                <div class="form-group">
+                    <label for="login-email">כתובת אימייל</label>
+                    <input type="email" id="login-email" placeholder="israel.israeli@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="login-password">סיסמה</label>
+                    <input type="password" id="login-password" placeholder="הזן סיסמה" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">התחבר</button>
+                <div class="text-center mt-12">
+                    <button type="button" class="btn-link" onclick="showForgotView()">שכחתי את הסיסמה?</button>
+                </div>
+            </form>
+
+            <!-- REGISTER FORM -->
+            <form id="register-form" class="form-section hidden" onsubmit="handleRegister(event)">
+                <h2>יצירת חשבון מארגן חדש</h2>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="reg-first-name">שם פרטי</label>
+                        <input type="text" id="reg-first-name" placeholder="Israel" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="reg-last-name">שם משפחה</label>
+                        <input type="text" id="reg-last-name" placeholder="Israeli" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label for="reg-email">כתובת אימייל</label>
+                    <input type="email" id="reg-email" placeholder="israel.israeli@example.com" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">סיסמה</label>
+                    <input type="password" id="reg-password" placeholder="לפחות 8 תווים" oninput="updatePasswordChecklist()" required>
+                </div>
+                <div class="form-group">
+                    <label for="reg-confirm-password">אימות סיסמה (הזן שוב)</label>
+                    <input type="password" id="reg-confirm-password" placeholder="הזן סיסמה בשנית" oninput="updatePasswordChecklist()" required>
+                </div>
+
+                <ul class="password-rules" id="password-checklist">
+                    <li id="rule-len">לפחות 8 תווים</li>
+                    <li id="rule-upper">לפחות אות גדולה אחת באנגלית (A-Z)</li>
+                    <li id="rule-digit">לפחות מספר אחד (0-9)</li>
+                    <li id="rule-special">לפחות תו מיוחד אחד (!@#$%^&*)</li>
+                    <li id="rule-match">שתי הסיסמאות תואמות</li>
+                </ul>
+
+                <button type="submit" class="btn btn-primary full-width">הירשם למערכת</button>
+            </form>
+        </main>
+
+        <!-- VIEW 2: FORGOT PASSWORD -->
+        <section id="forgot-view" class="card narrow-card hidden">
+            <h2>שחזור ואיפוס סיסמה באמצעות המייל</h2>
+            <p class="muted-text">נשלח קוד אימות חד-פעמי בן 6 ספרות לכתובת האימייל שלך.</p>
+
+            <form id="forgot-request-form" onsubmit="handleForgotRequestCode(event)">
+                <div class="form-group">
+                    <label for="forgot-email">כתובת האימייל של החשבון</label>
+                    <div class="inline-action">
+                        <input type="email" id="forgot-email" placeholder="israel.israeli@example.com" required>
+                        <button type="submit" class="btn btn-secondary">שלח קוד למייל</button>
+                    </div>
+                </div>
+            </form>
+
+            <form id="forgot-reset-form" class="mt-16" onsubmit="handleForgotResetPassword(event)">
+                <div class="form-group">
+                    <label for="forgot-code">קוד אימות (6 ספרות מהמייל)</label>
+                    <input type="text" id="forgot-code" placeholder="123456" maxlength="6" required>
+                </div>
+                <div class="form-group">
+                    <label for="forgot-new-password">סיסמה חדשה</label>
+                    <input type="password" id="forgot-new-password" placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
+                </div>
+                <div class="form-group">
+                    <label for="forgot-confirm-password">אימות סיסמה חדשה</label>
+                    <input type="password" id="forgot-confirm-password" placeholder="הזן סיסמה חדשה בשנית" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">אפס סיסמה</button>
+            </form>
+
+            <div class="text-center mt-12">
+                <button type="button" class="btn-link" onclick="showAuthView()">חזרה למסך ההתחברות</button>
+            </div>
+        </section>
+
+        <!-- ==========================================================
+             MODULE 2: CORE EVENT MANAGEMENT (PRIMARY SCREEN AFTER LOGIN)
+             ========================================================== -->
+
+        <!-- EVENTS DASHBOARD -->
+        <section id="events-dashboard-view" class="card hidden">
+            <div class="section-header">
+                <div>
+                    <h2>לוח האירועים שלי</h2>
+                    <p class="muted-text">צור אירוע חדש או נהל את האירועים של <strong id="events-organizer-label"></strong>.</p>
+                </div>
+                <button type="button" class="btn btn-primary" onclick="openCreateEventForm()">+ יצירת אירוע חדש</button>
+            </div>
+
+            <div id="events-grid" class="events-grid"></div>
+
+            <div id="shared-events-dashboard-section" class="hidden">
+                <hr class="divider">
+                <h3>🤝 אירועים ששותפו איתי</h3>
+                <p class="muted-text">אירועים שמארגנים אחרים שיתפו עם החשבון שלך.</p>
+                <div id="shared-events-grid" class="events-grid"></div>
+            </div>
+        </section>
+
+        <!-- CREATE / EDIT EVENT FORM -->
+        <section id="event-form-view" class="card hidden">
+            <h2 id="event-form-title">יצירת אירוע חדש</h2>
+            <p class="muted-text">הזן את פרטי האירוע שלך כדי להתחיל בתכנון.</p>
+
+            <form id="event-form" onsubmit="handleSaveEvent(event)">
+                <input type="hidden" id="edit-event-id">
+
+                <div class="form-group">
+                    <label for="event-name">שם האירוע</label>
+                    <input type="text" id="event-name" placeholder="למשל: החתונה של ישראל ישראלי" required>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="event-type">סוג האירוע</label>
+                        <select id="event-type" required>
+                            <option value="Wedding">חתונה (Wedding)</option>
+                            <option value="Birthday">יום הולדת (Birthday)</option>
+                            <option value="Party">מסיבה (Party)</option>
+                            <option value="Family Gathering">מפגש משפחתי (Family Gathering)</option>
+                            <option value="Other">אחר (Other)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="event-date">תאריך האירוע</label>
+                        <input type="date" id="event-date" required>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="event-attendees">מספר משתתפים מתוכנן (מינימום 1)</label>
+                    <input type="number" id="event-attendees" min="1" placeholder="250" required>
+                </div>
+
+                <div class="form-actions">
+                    <button type="submit" class="btn btn-primary">שמור אירוע</button>
+                    <button type="button" class="btn btn-outline" onclick="showEventsDashboard()">ביטול וחזרה ללוח האירועים</button>
+                </div>
+            </form>
+        </section>
+
+        <!-- EVENT OVERVIEW -->
+        <section id="event-overview-view" class="card hidden">
+            <div class="section-header">
+                <div>
+                    <span id="overview-badge" class="type-badge">Wedding</span>
+                    <h2 id="overview-name">שם האירוע</h2>
+                </div>
+                <button type="button" class="btn btn-outline" onclick="showEventsDashboard()">← חזרה ללוח האירועים</button>
+            </div>
+
+            <div class="overview-details">
+                <div class="detail-box">
+                    <span class="detail-label">תאריך האירוע</span>
+                    <strong id="overview-date">2027-05-20</strong>
+                </div>
+                <div class="detail-box">
+                    <span class="detail-label">מספר משתתפים מתוכנן</span>
+                    <strong id="overview-attendees">250</strong>
+                </div>
+                <div class="detail-box">
+                    <span class="detail-label">מארגן ראשי</span>
+                    <strong id="overview-organizer">israel.israeli@example.com</strong>
+                </div>
+                <div class="detail-box">
+                    <span class="detail-label">סוג האירוע</span>
+                    <strong id="overview-type-text">Wedding</strong>
+                </div>
+            </div>
+
+            <div class="overview-actions">
+                <button type="button" class="btn btn-secondary" onclick="openEditFromOverview()">ערוך פרטי אירוע</button>
+                <button type="button" class="btn btn-primary" onclick="openCollabForCurrentEvent()">🤝 שתף מארגנים לאירוע זה</button>
+                <button type="button" class="btn btn-danger" onclick="deleteFromOverview()">מחק אירוע</button>
+            </div>
+        </section>
+
+        <!-- ==========================================================
+             EVENT COLLABORATION
+             ========================================================== -->
+        <section id="collaboration-view" class="card hidden">
+            <div class="section-header">
+                <div>
+                    <h2>שיתוף צוות ומארגנים שותפים</h2>
+                    <p class="muted-text">צרף מארגנים נוספים לאירוע שלך, נהל הרשאות גישה וצפה באירועים ששותפו איתך.</p>
+                </div>
+            </div>
+
+            <form id="add-collab-form" onsubmit="handleAddCollaborator(event)">
+                <input type="hidden" id="collab-event-id">
+                <div class="form-group">
+                    <label for="collab-event-select">בחר אירוע לשיתוף</label>
+                    <select id="collab-event-select" onchange="onCollabEventSelectChange()" required>
+                        <option value="">-- בחר אירוע מהרשימה שלך --</option>
+                    </select>
+                </div>
+
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="collab-target-email">אימייל המארגן השותף להוספה</label>
+                        <input type="email" id="collab-target-email" placeholder="dana.israeli@example.com" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="collab-role">הרשאת גישה</label>
+                        <select id="collab-role">
+                            <option value="co_organizer">מארגן שותף (Co-Organizer)</option>
+                            <option value="viewer">צופה בלבד (Viewer)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn btn-primary">שתף אירוע ושלח הזמנה במייל</button>
+            </form>
+
+            <hr class="divider">
+
+            <div class="section-header">
+                <h3>👥 רשימת מארגנים שותפים באירוע הנבחר</h3>
+                <button type="button" class="btn btn-outline btn-sm" onclick="refreshCollaborators()">רענן רשימה</button>
+            </div>
+            <div id="collaborators-list"></div>
+
+            <hr class="divider">
+
+            <div class="section-header">
+                <h3>📥 אירועים שמארגנים אחרים שיתפו איתי</h3>
+                <button type="button" class="btn btn-outline btn-sm" onclick="refreshSharedWithMe()">רענן</button>
+            </div>
+            <div id="shared-with-me-list"></div>
+        </section>
+
+        <!-- ==========================================================
+             MODULE 1: ACCOUNT MANAGEMENT (ACCESSIBLE VIA TOP NAVBAR)
+             ========================================================== -->
+
+        <!-- VIEW 3: LOGGED-IN USER PROFILE -->
+        <section id="profile-view" class="card narrow-card hidden">
+            <div class="profile-header">
+                <div>
+                    <h2 id="profile-full-name">Israel Israeli</h2>
+                    <p id="profile-email" class="muted-text">israel.israeli@example.com</p>
+                </div>
+            </div>
+
+            <hr class="divider">
+
+            <!-- DIRECT NAME UPDATE (NO EMAIL CODE REQUIRED) -->
+            <h3>עדכון שם פרטי ושם משפחה</h3>
+            <p class="muted-text">ניתן לעדכן את השם הפרטי ושם המשפחה באופן ישיר ללא צורך בקוד אישור.</p>
+
+            <form id="name-update-form" onsubmit="handleUpdateName(event)">
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="profile-first-name">שם פרטי</label>
+                        <input type="text" id="profile-first-name" required>
+                    </div>
+                    <div class="form-group">
+                        <label for="profile-last-name">שם משפחה</label>
+                        <input type="text" id="profile-last-name" required>
+                    </div>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">שמור שם</button>
+            </form>
+
+            <hr class="divider">
+
+            <!--SENSITIVE ACTIONS (LEAD TO DEDICATED VERIFICATION SCREEN) -->
+            <h3>שינוי אימייל או סיסמה (מאובטח)</h3>
+            <p class="muted-text">שינוי אימייל או סיסמה מתבצע במסך ייעודי לאחר אימות קוד שנשלח למייל.</p>
+
+            <div class="form-row">
+                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('email')">שינוי כתובת אימייל</button>
+                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('password')">שינוי סיסמה</button>
+            </div>
+
+            <hr class="divider">
+
+            <!-- ACCOUNT DELETION (VERIFIED VIA EMAIL CODE) -->
+            <div class="danger-zone">
+                <div>
+                    <h4>מחיקת חשבון לצמיתות</h4>
+                    <p class="muted-text small">מחיקת החשבון מערכת Evento (דורש אימות קוד שנשלח למייל).</p>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm" onclick="openVerifyScreen('delete')">מחק חשבון</button>
+            </div>
+        </section>
+
+        <!-- VIEW 4: STEP 1 OF EMAIL/PASSWORD CHANGE – SEND & VERIFY CODE -->
+        <section id="verify-code-view" class="card narrow-card hidden">
+            <h2 id="verify-screen-title">אימות חשבון במייל</h2>
+            <p class="muted-text">כדי להמשיך, שלח בקשה לקבלת קוד אימות למייל שלך והזן את הקוד בן 6 הספרות.</p>
+
+            <div class="verification-box">
+                <div>
+                    <strong>שליחת קוד אימות למייל</strong>
+                    <p class="muted-text small">הקוד יישלח לכתובת האימייל הנוכחית של החשבון.</p>
+                </div>
+                <button type="button" class="btn btn-secondary" onclick="handleRequestCredentialCode()">שלח קוד למייל</button>
+            </div>
+
+            <form id="verify-code-form" class="mt-16" onsubmit="handleVerifyCodeAndProceed(event)">
+                <div class="form-group">
+                    <label for="verify-code-input">הזן קוד אישור (6 ספרות מהמייל)</label>
+                    <input type="text" id="verify-code-input" placeholder="123456" maxlength="6" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">אמת קוד והמשך</button>
+            </form>
+
+            <div class="text-center mt-12">
+                <button type="button" class="btn-link" onclick="backToProfile()">ביטול וחזרה לניהול חשבון</button>
+            </div>
+        </section>
+
+        <!-- VIEW 5A: CLEAN DEDICATED PAGE FOR NEW EMAIL (AFTER CODE VERIFIED) -->
+        <section id="clean-email-view" class="card narrow-card hidden">
+            <h2>הזנת כתובת אימייל חדשה</h2>
+            <p class="muted-text">הקוד אומת בהצלחה! כעת הזן את כתובת האימייל החדשה שלך.</p>
+
+            <form id="clean-email-form" onsubmit="handleSubmitNewEmail(event)">
+                <div class="form-group">
+                    <label for="clean-new-email">כתובת אימייל חדשה</label>
+                    <input type="email" id="clean-new-email" placeholder="new.email@example.com" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">עדכן אימייל</button>
+            </form>
+
+            <div class="text-center mt-12">
+                <button type="button" class="btn-link" onclick="backToProfile()">ביטול וחזרה לניהול חשבון</button>
+            </div>
+        </section>
+
+        <!-- VIEW 5B: CLEAN DEDICATED PAGE FOR NEW PASSWORD (AFTER CODE VERIFIED) -->
+        <section id="clean-password-view" class="card narrow-card hidden">
+            <h2>הגדרת סיסמה חדשה</h2>
+            <p class="muted-text">הקוד אומת בהצלחה! כעת בחר סיסמה חדשה לחשבונך.</p>
+
+            <form id="clean-password-form" onsubmit="handleSubmitNewPassword(event)">
+                <div class="form-group">
+                    <label for="clean-new-password">סיסמה חדשה</label>
+                    <input type="password" id="clean-new-password" placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
+                </div>
+                <div class="form-group">
+                    <label for="clean-confirm-password">אימות סיסמה חדשה</label>
+                    <input type="password" id="clean-confirm-password" placeholder="הזן סיסמה חדשה בשנית" required>
+                </div>
+                <button type="submit" class="btn btn-primary full-width">עדכן סיסמה</button>
+            </form>
+
+            <div class="text-center mt-12">
+                <button type="button" class="btn-link" onclick="backToProfile()">ביטול וחזרה לניהול חשבון</button>
+            </div>
+        </section>
+
+        <!-- NOTIFICATIONS & VERIFICATION INBOX PANEL -->
+        <aside id="dev-mailbox-panel" class="dev-mailbox card narrow-card">
+            <div class="dev-mailbox-header">
+                <span>📬 מרכז הודעות וקודי אימות (הודעות שנשלחו למייל)</span>
+                <button type="button" class="btn-link small" onclick="refreshDevEmails()">רענן</button>
+            </div>
+            <div id="dev-emails-list" class="dev-emails-list">
+                <p class="muted-text small">אין הודעות חדשות להצגה.</p>
+            </div>
+        </aside>
+    </div>
+
+    <script src="/app.js"></script>
+</body>
+</html>
