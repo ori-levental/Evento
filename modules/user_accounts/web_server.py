@@ -10,7 +10,9 @@ while this HTTP server routes requests to the respective module handler and serv
 
 import json
 import os
+import smtplib
 import sys
+from email.message import EmailMessage
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Dict, List, Optional, Tuple
@@ -41,6 +43,49 @@ from modules.user_accounts.service import AuthenticationError, DuplicateUserErro
 from modules.user_accounts.validators import ValidationError
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "frontend")
+PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+ENV_FILE_PATH = os.path.join(PROJECT_ROOT, ".env")
+
+
+def load_dotenv_if_present() -> None:
+    """Loads key=value pairs from .env in the project root if the file exists."""
+    if not os.path.isfile(ENV_FILE_PATH):
+        return
+    with open(ENV_FILE_PATH, "r", encoding="utf-8") as f:
+        for raw_line in f:
+            line = raw_line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            key, val = line.split("=", 1)
+            os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+
+
+def send_real_smtp_email_if_configured(to_email: str, subject: str, body: str) -> bool:
+    """
+    Sends a real email via SMTP (default: Gmail TLS on port 587) if EVENTO_SMTP_EMAIL
+    and EVENTO_SMTP_PASSWORD are configured in environment variables or .env.
+    Returns True if sent via real SMTP, False otherwise.
+    """
+    load_dotenv_if_present()
+    smtp_user = os.environ.get("EVENTO_SMTP_EMAIL", "").strip()
+    smtp_pass = os.environ.get("EVENTO_SMTP_PASSWORD", "").strip()
+    smtp_host = os.environ.get("EVENTO_SMTP_HOST", "smtp.gmail.com").strip()
+    smtp_port = int(os.environ.get("EVENTO_SMTP_PORT", "587"))
+
+    if not smtp_user or not smtp_pass:
+        return False
+
+    msg = EmailMessage()
+    msg["Subject"] = subject
+    msg["From"] = f"Evento <{smtp_user}>"
+    msg["To"] = to_email
+    msg.set_content(body)
+
+    with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
+        server.starttls()
+        server.login(smtp_user, smtp_pass)
+        server.send_message(msg)
+    return True
 
 
 def serialize_user(user: User) -> Dict[str, Any]:
@@ -68,7 +113,14 @@ class UserAccountsAppContext:
         self.sent_emails: List[Dict[str, str]] = []
 
         def email_sender(to_email: str, subject: str, body: str) -> None:
-            print(f"\n[EMAIL SENT -> {to_email}]\nSubject: {subject}\n{body}\n")
+            sent_via_smtp = False
+            try:
+                sent_via_smtp = send_real_smtp_email_if_configured(to_email, subject, body)
+            except Exception as smtp_err:
+                print(f"[SMTP ERROR -> {to_email}] {smtp_err}")
+
+            mode_label = "REAL SMTP EMAIL SENT" if sent_via_smtp else "EMAIL SENT (LOCAL OUTBOX)"
+            print(f"\n[{mode_label} -> {to_email}]\nSubject: {subject}\n{body}\n")
             self.sent_emails.append(
                 {
                     "to": to_email,
