@@ -1,0 +1,807 @@
+let sessionToken = localStorage.getItem("evento_session_token") || "";
+let currentUser = null;
+let pendingChangeMode = ""; // "email" or "password"
+let verifiedCode = "";
+let currentOverviewEvent = null;
+let cachedOrganizerEvents = [];
+
+const ALL_VIEWS = [
+    "auth-view",
+    "forgot-view",
+    "events-dashboard-view",
+    "event-form-view",
+    "event-overview-view",
+    "collaboration-view",
+    "profile-view",
+    "verify-code-view",
+    "clean-email-view",
+    "clean-password-view",
+];
+
+function showOnlyView(viewId) {
+    ALL_VIEWS.forEach((id) => {
+        const el = document.getElementById(id);
+        if (el) {
+            if (id === viewId) {
+                el.classList.remove("hidden");
+            } else {
+                el.classList.add("hidden");
+            }
+        }
+    });
+}
+
+function setNavbarVisible(isVisible) {
+    const navbar = document.getElementById("top-navbar");
+    if (!navbar) return;
+    if (isVisible) {
+        navbar.classList.remove("hidden");
+    } else {
+        navbar.classList.add("hidden");
+    }
+}
+
+function setActiveNavTab(moduleName) {
+    const btnEvents = document.getElementById("nav-btn-events");
+    const btnCollab = document.getElementById("nav-btn-collab");
+    const btnAccount = document.getElementById("nav-btn-account");
+    if (!btnEvents || !btnCollab || !btnAccount) return;
+
+    btnEvents.classList.toggle("active", moduleName === "events");
+    btnCollab.classList.toggle("active", moduleName === "collab");
+    btnAccount.classList.toggle("active", moduleName === "account");
+}
+
+function updateUserInfoInUI(user) {
+    currentUser = user;
+    const navNameEl = document.getElementById("nav-user-name");
+    if (navNameEl) {
+        navNameEl.textContent = `${user.first_name} ${user.last_name}`;
+    }
+    const orgLabelEl = document.getElementById("events-organizer-label");
+    if (orgLabelEl) {
+        orgLabelEl.textContent = user.email;
+    }
+    document.getElementById("profile-full-name").textContent = `${user.first_name} ${user.last_name}`;
+    document.getElementById("profile-email").textContent = user.email;
+    document.getElementById("profile-first-name").value = user.first_name;
+    document.getElementById("profile-last-name").value = user.last_name;
+}
+
+function switchMainModule(moduleName) {
+    hideAlert();
+    setActiveNavTab(moduleName);
+    if (moduleName === "events") {
+        showEventsDashboard();
+    } else if (moduleName === "collab") {
+        showCollaborationView();
+    } else {
+        showProfileView(currentUser);
+    }
+}
+
+function showAlert(message, type = "success") {
+    const box = document.getElementById("alert-box");
+    box.textContent = message;
+    box.className = `alert ${type}`;
+}
+
+function hideAlert() {
+    const box = document.getElementById("alert-box");
+    box.className = "alert hidden";
+}
+
+function switchAuthTab(tab) {
+    hideAlert();
+    const loginTab = document.getElementById("tab-login");
+    const regTab = document.getElementById("tab-register");
+    const loginForm = document.getElementById("login-form");
+    const regForm = document.getElementById("register-form");
+
+    if (tab === "login") {
+        loginTab.classList.add("active");
+        regTab.classList.remove("active");
+        loginForm.classList.remove("hidden");
+        regForm.classList.add("hidden");
+    } else {
+        regTab.classList.add("active");
+        loginTab.classList.remove("active");
+        regForm.classList.remove("hidden");
+        loginForm.classList.add("hidden");
+    }
+}
+
+function showAuthView() {
+    hideAlert();
+    setNavbarVisible(false);
+    showOnlyView("auth-view");
+}
+
+function showForgotView() {
+    hideAlert();
+    setNavbarVisible(false);
+    showOnlyView("forgot-view");
+}
+
+function enterLoggedInWorkspace(user) {
+    updateUserInfoInUI(user);
+    setNavbarVisible(true);
+    setActiveNavTab("events");
+    showEventsDashboard();
+}
+
+function showProfileView(user) {
+    if (user) {
+        updateUserInfoInUI(user);
+    }
+    setNavbarVisible(true);
+    setActiveNavTab("account");
+    showOnlyView("profile-view");
+}
+
+function backToProfile() {
+    hideAlert();
+    if (currentUser) {
+        showProfileView(currentUser);
+    } else {
+        showAuthView();
+    }
+}
+
+function openVerifyScreen(mode) {
+    hideAlert();
+    pendingChangeMode = mode;
+    verifiedCode = "";
+    document.getElementById("verify-code-form").reset();
+
+    const titleEl = document.getElementById("verify-screen-title");
+    if (mode === "email") {
+        titleEl.textContent = "אימות במייל לפני שינוי כתובת אימייל";
+    } else if (mode === "password") {
+        titleEl.textContent = "אימות במייל לפני שינוי סיסמה";
+    } else {
+        titleEl.textContent = "אימות במייל לפני מחיקת חשבון לצמיתות";
+    }
+
+    setActiveNavTab("account");
+    showOnlyView("verify-code-view");
+}
+
+function updatePasswordChecklist() {
+    const pw = document.getElementById("reg-password").value;
+    const confirmPw = document.getElementById("reg-confirm-password").value;
+
+    toggleRule("rule-len", pw.length >= 8);
+    toggleRule("rule-upper", /[A-Z]/.test(pw));
+    toggleRule("rule-digit", /[0-9]/.test(pw));
+    toggleRule("rule-special", /[^A-Za-z0-9\s]/.test(pw));
+    toggleRule("rule-match", pw.length > 0 && pw === confirmPw);
+}
+
+function toggleRule(elementId, isValid) {
+    const el = document.getElementById(elementId);
+    if (isValid) {
+        el.classList.add("valid");
+    } else {
+        el.classList.remove("valid");
+    }
+}
+
+async function apiRequest(path, method = "GET", body = null) {
+    const headers = { "Content-Type": "application/json" };
+    if (sessionToken) {
+        headers["Authorization"] = `Bearer ${sessionToken}`;
+    }
+    const options = { method, headers };
+    if (body) {
+        options.body = JSON.stringify(body);
+    }
+    const res = await fetch(path, options);
+    const data = await res.json();
+    await refreshDevEmails();
+    return { status: res.status, data };
+}
+
+/* ==========================================================
+   AUTH & ACCOUNT HANDLERS (MODULE 1)
+   ========================================================== */
+
+async function handleRegister(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const payload = {
+        first_name: document.getElementById("reg-first-name").value,
+        last_name: document.getElementById("reg-last-name").value,
+        email: document.getElementById("reg-email").value,
+        password: document.getElementById("reg-password").value,
+        confirm_password: document.getElementById("reg-confirm-password").value,
+    };
+
+    const { data } = await apiRequest("/api/auth/register", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    document.getElementById("login-email").value = payload.email;
+    document.getElementById("register-form").reset();
+    updatePasswordChecklist();
+    switchAuthTab("login");
+    showAlert(data.message, "success");
+}
+
+async function handleLogin(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const payload = {
+        email: document.getElementById("login-email").value,
+        password: document.getElementById("login-password").value,
+    };
+
+    const { data } = await apiRequest("/api/auth/login", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    sessionToken = data.session_token;
+    localStorage.setItem("evento_session_token", sessionToken);
+    document.getElementById("login-form").reset();
+
+    // Immediately transition to the main Events Management & Validation screen with Top Navbar
+    enterLoggedInWorkspace(data.user);
+    showAlert(data.message, "success");
+}
+
+async function handleLogout() {
+    hideAlert();
+    await apiRequest("/api/auth/logout", "POST", { session_token: sessionToken });
+    sessionToken = "";
+    currentUser = null;
+    localStorage.removeItem("evento_session_token");
+    showAuthView();
+    showAlert("התנתקת מהמערכת בהצלחה.", "success");
+}
+
+async function handleForgotRequestCode(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const email = document.getElementById("forgot-email").value;
+    const { data } = await apiRequest("/api/auth/forgot-password/request", "POST", { email });
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message + " (ראה בתיבת הדואר למטה)", "success");
+}
+
+async function handleForgotResetPassword(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const payload = {
+        email: document.getElementById("forgot-email").value,
+        code: document.getElementById("forgot-code").value,
+        new_password: document.getElementById("forgot-new-password").value,
+        confirm_new_password: document.getElementById("forgot-confirm-password").value,
+    };
+
+    const { data } = await apiRequest("/api/auth/forgot-password/reset", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    document.getElementById("forgot-reset-form").reset();
+    showAuthView();
+    switchAuthTab("login");
+    document.getElementById("login-email").value = payload.email;
+    showAlert(data.message, "success");
+}
+
+async function handleUpdateName(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const payload = {
+        session_token: sessionToken,
+        first_name: document.getElementById("profile-first-name").value,
+        last_name: document.getElementById("profile-last-name").value,
+    };
+
+    const { data } = await apiRequest("/api/auth/profile/update-name", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    showProfileView(data.user);
+    showAlert(data.message, "success");
+}
+
+async function handleRequestCredentialCode() {
+    hideAlert();
+    const { data } = await apiRequest("/api/auth/credentials/request-code", "POST", {
+        session_token: sessionToken,
+    });
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message + " (הקוד מופיע בתיבת הדואר למטה)", "success");
+}
+
+async function handleVerifyCodeAndProceed(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const codeInput = document.getElementById("verify-code-input").value.trim();
+    const { data } = await apiRequest("/api/auth/credentials/verify-code", "POST", {
+        session_token: sessionToken,
+        code: codeInput,
+    });
+
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    verifiedCode = codeInput;
+    if (pendingChangeMode === "email") {
+        document.getElementById("clean-email-form").reset();
+        showOnlyView("clean-email-view");
+    } else if (pendingChangeMode === "password") {
+        document.getElementById("clean-password-form").reset();
+        showOnlyView("clean-password-view");
+    } else if (pendingChangeMode === "delete") {
+        const { data: delData } = await apiRequest("/api/auth/credentials/delete-account", "POST", {
+            session_token: sessionToken,
+            code: verifiedCode,
+        });
+        if (!delData.ok) {
+            showAlert(delData.error, "error");
+            return;
+        }
+        verifiedCode = "";
+        sessionToken = "";
+        currentUser = null;
+        localStorage.removeItem("evento_session_token");
+        showAuthView();
+        showAlert(delData.message, "success");
+    }
+}
+
+async function handleSubmitNewEmail(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const newEmail = document.getElementById("clean-new-email").value.trim();
+    const { data } = await apiRequest("/api/auth/credentials/change-email", "POST", {
+        session_token: sessionToken,
+        code: verifiedCode,
+        new_email: newEmail,
+    });
+
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    verifiedCode = "";
+    showProfileView(data.user);
+    showAlert(data.message, "success");
+}
+
+async function handleSubmitNewPassword(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const newPassword = document.getElementById("clean-new-password").value;
+    const confirmPassword = document.getElementById("clean-confirm-password").value;
+    const { data } = await apiRequest("/api/auth/credentials/change-password", "POST", {
+        session_token: sessionToken,
+        code: verifiedCode,
+        new_password: newPassword,
+        confirm_new_password: confirmPassword,
+    });
+
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    verifiedCode = "";
+    showProfileView(data.user);
+    showAlert(data.message, "success");
+}
+
+/* ==========================================================
+   EVENT MANAGEMENT HANDLERS (MODULE 2)
+   ========================================================== */
+
+function getActiveOrganizerEmail() {
+    return currentUser ? currentUser.email : "israel.israeli@example.com";
+}
+
+function showEventsDashboard() {
+    setNavbarVisible(true);
+    setActiveNavTab("events");
+    showOnlyView("events-dashboard-view");
+    loadEvents();
+}
+
+function openCreateEventForm() {
+    hideAlert();
+    document.getElementById("event-form-title").textContent = "יצירת אירוע חדש";
+    document.getElementById("edit-event-id").value = "";
+    document.getElementById("event-form").reset();
+    showOnlyView("event-form-view");
+}
+
+function openEditFromOverview() {
+    if (!currentOverviewEvent) return;
+    hideAlert();
+    document.getElementById("event-form-title").textContent = "עריכת פרטי אירוע";
+    document.getElementById("edit-event-id").value = currentOverviewEvent.event_id;
+    document.getElementById("event-name").value = currentOverviewEvent.name;
+    document.getElementById("event-type").value = currentOverviewEvent.event_type;
+    document.getElementById("event-date").value = currentOverviewEvent.event_date;
+    document.getElementById("event-attendees").value = currentOverviewEvent.expected_attendees;
+    showOnlyView("event-form-view");
+}
+
+async function loadEvents() {
+    const organizerId = getActiveOrganizerEmail();
+    const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
+    const grid = document.getElementById("events-grid");
+
+    cachedOrganizerEvents = data.ok && data.events ? data.events : [];
+
+    if (cachedOrganizerEvents.length === 0) {
+        grid.innerHTML = `<div class="empty-state">עדיין אין אירועים המשויכים לחשבון <strong>${organizerId}</strong>.<br>לחץ על <strong>"+ יצירת אירוע חדש"</strong> כדי ליצור את האירוע הראשון שלך!</div>`;
+        return;
+    }
+
+    grid.innerHTML = cachedOrganizerEvents
+        .map(
+            (ev) => `
+            <div class="event-card">
+                <div>
+                    <span class="type-badge">${ev.event_type}</span>
+                    <h3>${ev.name}</h3>
+                    <div class="event-meta">
+                        📅 תאריך: <strong>${ev.event_date}</strong><br>
+                        👥 משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong>
+                    </div>
+                </div>
+                <div class="card-actions">
+                    <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
+                    <button type="button" class="btn btn-outline" onclick="openCollabForEventId('${ev.event_id}')">🤝 שתף</button>
+                    <button type="button" class="btn btn-danger" onclick="deleteEventById('${ev.event_id}')">מחק</button>
+                </div>
+            </div>
+        `
+        )
+        .join("");
+
+    // Also load events shared with this organizer onto the main dashboard
+    await loadSharedEventsIntoDashboard(organizerId);
+}
+
+async function loadSharedEventsIntoDashboard(organizerId) {
+    const sectionEl = document.getElementById("shared-events-dashboard-section");
+    const sharedGrid = document.getElementById("shared-events-grid");
+    if (!sectionEl || !sharedGrid) return;
+
+    const { data } = await apiRequest(
+        `/api/collaboration/shared-with-me?email=${encodeURIComponent(organizerId)}`,
+        "GET"
+    );
+
+    const sharedItems = data.ok && data.shared_events ? data.shared_events.filter((s) => s.event) : [];
+    if (sharedItems.length === 0) {
+        sectionEl.classList.add("hidden");
+        sharedGrid.innerHTML = "";
+        return;
+    }
+
+    sectionEl.classList.remove("hidden");
+    sharedGrid.innerHTML = sharedItems
+        .map((s) => {
+            const ev = s.event;
+            const roleLabel = s.role === "co_organizer" ? "מארגן שותף" : "צופה";
+            return `
+            <div class="event-card">
+                <div>
+                    <span class="type-badge">${ev.event_type}</span>
+                    <span class="role-pill">${roleLabel}</span>
+                    <h3>${ev.name}</h3>
+                    <div class="event-meta">
+                        📅 תאריך: <strong>${ev.event_date}</strong><br>
+                        👥 משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong><br>
+                        👤 בעל האירוע: <strong>${ev.organizer_id}</strong>
+                    </div>
+                </div>
+                <div class="card-actions">
+                    <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
+                </div>
+            </div>
+        `;
+        })
+        .join("");
+}
+
+async function openOverview(eventId) {
+    hideAlert();
+    const organizerId = getActiveOrganizerEmail();
+    const { data } = await apiRequest(
+        `/api/events/detail?event_id=${encodeURIComponent(eventId)}&organizer_id=${encodeURIComponent(organizerId)}`,
+        "GET"
+    );
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    currentOverviewEvent = data.event;
+    document.getElementById("overview-badge").textContent = currentOverviewEvent.event_type;
+    document.getElementById("overview-name").textContent = currentOverviewEvent.name;
+    document.getElementById("overview-date").textContent = currentOverviewEvent.event_date;
+    document.getElementById("overview-attendees").textContent = currentOverviewEvent.expected_attendees;
+    document.getElementById("overview-organizer").textContent = currentOverviewEvent.organizer_id;
+    const typeTextEl = document.getElementById("overview-type-text");
+    if (typeTextEl) {
+        typeTextEl.textContent = currentOverviewEvent.event_type;
+    }
+
+    showOnlyView("event-overview-view");
+}
+
+async function handleSaveEvent(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const editId = document.getElementById("edit-event-id").value.trim();
+    const payload = {
+        organizer_id: getActiveOrganizerEmail(),
+        name: document.getElementById("event-name").value,
+        event_type: document.getElementById("event-type").value,
+        event_date: document.getElementById("event-date").value,
+        expected_attendees: parseInt(document.getElementById("event-attendees").value, 10),
+    };
+
+    let endpoint = "/api/events/create";
+    if (editId) {
+        endpoint = "/api/events/update";
+        payload.event_id = editId;
+    }
+
+    const { data } = await apiRequest(endpoint, "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    showAlert(data.message, "success");
+    showEventsDashboard();
+}
+
+async function deleteEventById(eventId) {
+    hideAlert();
+    const { data } = await apiRequest("/api/events/delete", "POST", {
+        event_id: eventId,
+        organizer_id: getActiveOrganizerEmail(),
+    });
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message, "success");
+    showEventsDashboard();
+}
+
+async function deleteFromOverview() {
+    if (!currentOverviewEvent) return;
+    await deleteEventById(currentOverviewEvent.event_id);
+}
+
+/* ==========================================================
+   EVENT COLLABORATION HANDLERS (MODULE 3 - EPIC 10)
+   ========================================================== */
+
+async function showCollaborationView(preselectedEventId = "") {
+    setNavbarVisible(true);
+    setActiveNavTab("collab");
+    showOnlyView("collaboration-view");
+
+    // Load the organizer's events into the select dropdown
+    const organizerId = getActiveOrganizerEmail();
+    const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
+    cachedOrganizerEvents = data.ok && data.events ? data.events : [];
+
+    const selectEl = document.getElementById("collab-event-select");
+    const eventIdInput = document.getElementById("collab-event-id");
+
+    if (cachedOrganizerEvents.length === 0) {
+        selectEl.innerHTML = `<option value="">-- אין לך עדיין אירועים (צור אירוע בלשונית 'האירועים שלי') --</option>`;
+        eventIdInput.value = "";
+    } else {
+        selectEl.innerHTML = cachedOrganizerEvents
+            .map((ev) => `<option value="${ev.event_id}">${ev.name} (${ev.event_date})</option>`)
+            .join("");
+
+        if (preselectedEventId) {
+            selectEl.value = preselectedEventId;
+            eventIdInput.value = preselectedEventId;
+        } else {
+            selectEl.value = cachedOrganizerEvents[0].event_id;
+            eventIdInput.value = cachedOrganizerEvents[0].event_id;
+        }
+    }
+
+    await refreshCollaborators();
+    await refreshSharedWithMe();
+}
+
+function onCollabEventSelectChange() {
+    const selectedId = document.getElementById("collab-event-select").value;
+    document.getElementById("collab-event-id").value = selectedId || "";
+    refreshCollaborators();
+}
+
+function openCollabForEventId(eventId) {
+    hideAlert();
+    showCollaborationView(eventId);
+}
+
+function openCollabForCurrentEvent() {
+    if (!currentOverviewEvent) return;
+    openCollabForEventId(currentOverviewEvent.event_id);
+}
+
+async function handleAddCollaborator(event) {
+    event.preventDefault();
+    hideAlert();
+
+    const payload = {
+        event_id: document.getElementById("collab-event-id").value.trim(),
+        owner_organizer_id: getActiveOrganizerEmail(),
+        collaborator_email: document.getElementById("collab-target-email").value.trim(),
+        role: document.getElementById("collab-role").value,
+    };
+
+    const { data } = await apiRequest("/api/collaboration/add", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    document.getElementById("collab-target-email").value = "";
+    showAlert(data.message, "success");
+    await refreshCollaborators();
+}
+
+async function removeCollaborator(collaboratorEmail) {
+    hideAlert();
+    const payload = {
+        event_id: document.getElementById("collab-event-id").value.trim(),
+        owner_organizer_id: getActiveOrganizerEmail(),
+        collaborator_email: collaboratorEmail,
+    };
+
+    const { data } = await apiRequest("/api/collaboration/remove", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+
+    showAlert(data.message, "success");
+    await refreshCollaborators();
+}
+
+async function refreshCollaborators() {
+    const eventId = document.getElementById("collab-event-id").value.trim();
+    const container = document.getElementById("collaborators-list");
+    if (!eventId) {
+        container.innerHTML = `<p class="muted-text">בחר אירוע מהרשימה למעלה כדי לצפות ולנהל את השותפים שלו.</p>`;
+        return;
+    }
+
+    const selectedEv = cachedOrganizerEvents.find((ev) => ev.event_id === eventId);
+    const eventDisplayName = selectedEv ? `"${selectedEv.name}"` : "האירוע הנבחר";
+
+    const { data } = await apiRequest(
+        `/api/collaboration/list?event_id=${encodeURIComponent(eventId)}`,
+        "GET"
+    );
+
+    if (!data.ok || !data.collaborators || data.collaborators.length === 0) {
+        container.innerHTML = `<p class="muted-text">עדיין לא צורפו מארגנים שותפים עבור ${eventDisplayName}.</p>`;
+        return;
+    }
+
+    container.innerHTML = data.collaborators
+        .map(
+            (c) => `
+            <div class="collab-row">
+                <div>
+                    <strong>${c.collaborator_email}</strong>
+                    <span class="role-pill">${c.role === "co_organizer" ? "מארגן שותף" : "צופה"}</span>
+                </div>
+                <button type="button" class="btn btn-danger btn-sm" onclick="removeCollaborator('${c.collaborator_email}')">הסר שותף</button>
+            </div>
+        `
+        )
+        .join("");
+}
+
+async function refreshSharedWithMe() {
+    const myEmail = getActiveOrganizerEmail();
+    const container = document.getElementById("shared-with-me-list");
+    const { data } = await apiRequest(
+        `/api/collaboration/shared-with-me?email=${encodeURIComponent(myEmail)}`,
+        "GET"
+    );
+
+    if (!data.ok || !data.shared_events || data.shared_events.length === 0) {
+        container.innerHTML = `<p class="muted-text">אין כרגע אירועים שמארגנים אחרים שיתפו עם הכתובת <strong>${myEmail}</strong>.</p>`;
+        return;
+    }
+
+    container.innerHTML = data.shared_events
+        .map((s) => {
+            const evTitle = s.event ? `${s.event.name} (${s.event.event_date})` : "אירוע משותף";
+            return `
+            <div class="collab-row">
+                <div>
+                    <strong>${evTitle}</strong><br>
+                    <span class="muted-text small">בעל האירוע: ${s.owner_organizer_id}</span>
+                </div>
+                <span class="role-pill">${s.role === "co_organizer" ? "מארגן שותף" : "צופה"}</span>
+            </div>
+        `;
+        })
+        .join("");
+}
+
+/* ==========================================================
+   DEV EMAIL OUTBOX & SESSION RESTORE
+   ========================================================== */
+
+async function refreshDevEmails() {
+    try {
+        const res = await fetch("/api/auth/dev-emails");
+        const data = await res.json();
+        const container = document.getElementById("dev-emails-list");
+        if (!data.emails || data.emails.length === 0) {
+            container.innerHTML = '<p class="muted-text small">עדיין לא נשלחו הודעות מייל בסשן זה.</p>';
+            return;
+        }
+        container.innerHTML = data.emails
+            .map(
+                (m) =>
+                    `<div class="dev-email-item"><strong>אל:</strong> ${m.to}\n<strong>נושא:</strong> ${m.subject}\n${m.body}</div>`
+            )
+            .join("");
+    } catch (e) {
+        // Ignore fetch errors
+    }
+}
+
+async function restoreSessionOnLoad() {
+    await refreshDevEmails();
+    if (!sessionToken) return;
+    const { data } = await apiRequest("/api/auth/me", "GET");
+    if (data.ok && data.user) {
+        enterLoggedInWorkspace(data.user);
+    } else {
+        sessionToken = "";
+        localStorage.removeItem("evento_session_token");
+        showAuthView();
+    }
+}
+
+window.addEventListener("DOMContentLoaded", restoreSessionOnLoad);
