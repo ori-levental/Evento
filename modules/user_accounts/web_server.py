@@ -45,6 +45,16 @@ from modules.user_accounts.validators import ValidationError
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "frontend")
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 ENV_FILE_PATH = os.path.join(PROJECT_ROOT, ".env")
+# Directory for the SQLite files. Docker mounts a volume here so data survives restarts.
+DATA_DIR = os.environ.get("EVENTO_DATA_DIR", "")
+
+
+def data_path(filename: str) -> str:
+    """Returns the SQLite file path inside EVENTO_DATA_DIR (or the working directory)."""
+    if not DATA_DIR:
+        return filename
+    os.makedirs(DATA_DIR, exist_ok=True)
+    return os.path.join(DATA_DIR, filename)
 
 
 def load_dotenv_if_present() -> None:
@@ -130,7 +140,7 @@ class UserAccountsAppContext:
             )
 
         # Module 1: User Accounts (isolated repository & services)
-        self.repository = repository or SQLiteUserRepository("evento_users.db")
+        self.repository = repository or SQLiteUserRepository(data_path("evento_users.db"))
         self.account_service = UserAccountService(
             repository=self.repository,
             email_sender=email_sender,
@@ -142,11 +152,11 @@ class UserAccountsAppContext:
 
         # Module 2: Core Event Management (isolated repository & service)
         self.event_ctx = EventManagementAppContext(
-            repository=event_repository or SQLiteEventRepository("evento_events.db")
+            repository=event_repository or SQLiteEventRepository(data_path("evento_events.db"))
         )
 
         # Module 3: Event Collaboration (isolated repository & service)
-        collab_repo = collaboration_repository or SQLiteCollaborationRepository("evento_collaboration.db")
+        collab_repo = collaboration_repository or SQLiteCollaborationRepository(data_path("evento_collaboration.db"))
         self.collab_ctx = EventCollaborationAppContext(repository=collab_repo)
         self.collab_ctx.sent_emails = self.sent_emails
         self.collab_ctx.service = EventCollaborationService(
@@ -478,4 +488,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
 
 
 if __name__ == "__main__":
-    run_server()
+    run_server(
+        host=os.environ.get("EVENTO_HOST", "127.0.0.1"),
+        port=int(os.environ.get("EVENTO_PORT", "8000")),
+    )
