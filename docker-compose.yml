@@ -1,0 +1,50 @@
+# Evento - local development stack
+# Run:  docker compose up --build
+# Open: http://localhost:8080
+
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    container_name: evento-backend
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      EVENTO_HOST: 0.0.0.0
+      EVENTO_PORT: 8000
+      EVENTO_DATA_DIR: /data
+    volumes:
+      - evento-data:/data
+    ports:
+      - "8000:8000"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: .
+      dockerfile: docker/frontend/Dockerfile
+    container_name: evento-frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+  tests:
+    build:
+      context: .
+      dockerfile: docker/backend/Dockerfile
+    profiles: ["test"]
+    working_dir: /app
+    command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
+
+volumes:
+  evento-data:
