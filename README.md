@@ -29,7 +29,55 @@ The project is architected with **strict backend module isolation (Zero Backend 
 
 ---
 
-## Running the Unified Application
+## Running with Docker (recommended)
+
+Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
+
+```powershell
+copy .env.example .env      # optional: fill in SMTP settings for real e-mails
+docker compose up --build
+```
+
+| Service    | Container         | URL                     | Role                                               |
+|------------|-------------------|-------------------------|----------------------------------------------------|
+| `frontend` | `evento-frontend` | http://localhost:8080   | nginx – serves the SPA and forwards `/api/*`       |
+| `backend`  | `evento-backend`  | http://localhost:8000   | Python API server (`modules/user_accounts/web_server.py`) |
+
+SQLite data is stored in the named volume `evento-data`, so it survives `docker compose down`.
+To wipe it: `docker compose down -v`.
+
+Run the full test suite inside a container:
+
+```powershell
+docker compose --profile test run --rm tests
+```
+
+### Project structure
+
+```
+Enento/
+├── docker/
+│   ├── backend/Dockerfile      # Python 3.12 image for the API server
+│   └── frontend/               # nginx image + reverse-proxy config
+├── docker-compose.yml          # frontend + backend (+ tests profile)
+├── modules/                    # isolated backend modules + SPA frontend
+├── tests/                      # unit & API tests
+├── docs/                       # backlog documentation
+├── .env.example                # template – copy to .env (never committed)
+└── .gitignore
+```
+
+### Git workflow / PR policy
+
+- No direct pushes to `master`.
+- Every team member works on their own branch (`feature/<name>`, `fix/<name>`, `infra/<name>`).
+- Code goes into `master` only through a Pull Request approved by the team lead.
+- Link each branch/PR to its Azure DevOps task (`AB#<work item id>` in the commit or PR title).
+- `.env` holds secrets and is kept locally by each member – it is listed in `.gitignore`.
+
+---
+
+## Running the Unified Application (without Docker)
 
 Start the unified web server (serving the full-screen UI and `/api/auth/*`, `/api/events/*`, and `/api/collaboration/*` endpoints):
 
