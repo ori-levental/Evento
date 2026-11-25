@@ -51,9 +51,10 @@ jobs:
       - name: Smoke test (frontend + API through nginx)
         run: |
           curl -fsS http://localhost:8080/ | grep -q "Evento"
+          SMOKE_PW="Aa1!$(openssl rand -hex 6)"
           curl -fsS -X POST http://localhost:8080/api/auth/register \
             -H "Content-Type: application/json" \
-            -d '{"first_name":"Ci","last_name":"Bot","email":"ci.bot@example.com","password":"Passw0rd!","confirm_password":"Passw0rd!"}' \
+            -d "{\"first_name\":\"Ci\",\"last_name\":\"Bot\",\"email\":\"ci.bot@example.com\",\"password\":\"$SMOKE_PW\",\"confirm_password\":\"$SMOKE_PW\"}" \
             | grep -q '"ok": true'
           code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/api/vendors?event_id=x")
           test "$code" = "401"

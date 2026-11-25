@@ -5,6 +5,7 @@ Also covers the regression where collaborators could not open a shared event.
 """
 
 import os
+import secrets
 import sys
 import unittest
 from http import HTTPStatus
@@ -17,7 +18,8 @@ from modules.user_accounts.repository import SQLiteUserRepository
 from modules.user_accounts.web_server import UserAccountsAppContext, handle_api_request
 from modules.vendor_management.repository import SQLiteVendorRepository
 
-PASSWORD = "Passw0rd!"
+# Generated per run so no credential-like literal is committed (meets the password policy).
+PASSWORD = "Aa1!" + secrets.token_hex(6)
 
 
 class TestVendorManagementUnifiedAPI(unittest.TestCase):
