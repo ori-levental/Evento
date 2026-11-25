@@ -41,6 +41,11 @@ from modules.user_accounts.models import User
 from modules.user_accounts.repository import SQLiteUserRepository, UserRepository
 from modules.user_accounts.service import AuthenticationError, DuplicateUserError, UserAccountService
 from modules.user_accounts.validators import ValidationError
+from modules.vendor_management.repository import SQLiteVendorRepository, VendorRepository
+from modules.vendor_management.web_server import (
+    VendorManagementAppContext,
+    handle_api_request as handle_vendors_api_request,
+)
 
 FRONTEND_DIR = os.path.join(os.path.dirname(__file__), "frontend")
 PROJECT_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
@@ -119,6 +124,7 @@ class UserAccountsAppContext:
         repository: Optional[UserRepository] = None,
         event_repository: Optional[EventRepository] = None,
         collaboration_repository: Optional[CollaborationRepository] = None,
+        vendor_repository: Optional[VendorRepository] = None,
     ) -> None:
         self.sent_emails: List[Dict[str, str]] = []
 
@@ -164,6 +170,28 @@ class UserAccountsAppContext:
             email_sender=email_sender,
         )
 
+        # Module 4: Vendor Management (isolated repository; access rules injected here)
+        self.vendor_ctx = VendorManagementAppContext(
+            repository=vendor_repository or SQLiteVendorRepository(data_path("evento_vendors.db")),
+            access_checker=self.event_access_level,
+        )
+
+    def event_access_level(self, event_id: str, user_email: str) -> Optional[str]:
+        """
+        Returns "edit" for the event owner or a co-organizer, "view" for a viewer,
+        or None when the user has no access to the event.
+        """
+        event = self.event_ctx.repository.get_by_id(event_id)
+        if event is None:
+            return None
+        email = (user_email or "").strip().lower()
+        if event.organizer_id.strip().lower() == email:
+            return "edit"
+        collab = self.collab_ctx.repository.get_by_event_and_email(event_id, email)
+        if collab is None:
+            return None
+        return "edit" if collab.role == "co_organizer" else "view"
+
 
 def handle_api_request(
     ctx: UserAccountsAppContext,
@@ -199,7 +227,7 @@ def handle_api_request(
         if req_event_id and req_organizer:
             ev_obj = ctx.event_ctx.repository.get_by_id(req_event_id)
             if ev_obj is not None and ev_obj.organizer_id.lower() != req_organizer:
-                collab_rec = ctx.collab_ctx.repository.get_collaborator(req_event_id, req_organizer)
+                collab_rec = ctx.collab_ctx.repository.get_by_event_and_email(req_event_id, req_organizer)
                 if collab_rec is not None:
                     if path == "/api/events/detail" and method == "GET":
                         q_params = dict(q_params)
@@ -209,6 +237,16 @@ def handle_api_request(
                         body["organizer_id"] = ev_obj.organizer_id
 
         return handle_events_api_request(ctx.event_ctx, method, path, q_params, body)
+
+    # Delegate /api/vendors/* to Module 4 (Vendor Management) – requires a logged-in user
+    if path.startswith("/api/vendors"):
+        user_email = ""
+        if token:
+            try:
+                user_email = ctx.account_service.get_authenticated_user(token).email
+            except AuthenticationError:
+                user_email = ""
+        return handle_vendors_api_request(ctx.vendor_ctx, method, path, q_params, body, user_email)
 
     # Delegate /api/collaboration/* to Module 3 (Event Collaboration)
     if path.startswith("/api/collaboration"):
