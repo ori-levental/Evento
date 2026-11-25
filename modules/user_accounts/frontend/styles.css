@@ -618,3 +618,56 @@ input:focus, select:focus {
     font-size: 12.5px;
     white-space: pre-line;
 }
+
+/* ==========================================================
+   VENDOR MANAGEMENT (MODULE 4)
+   ========================================================== */
+.vendors-section {
+    margin-top: 28px;
+    padding-top: 22px;
+    border-top: 1px solid var(--border);
+}
+.vendors-section h3 { margin: 0 0 4px; }
+.vendor-toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.vendor-toolbar select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.vendor-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+}
+.vendor-summary .balance, .vendor-money .balance { color: #b91c1c; }
+.vendor-money .paid { color: #15803d; }
+.vendor-form {
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 16px;
+    background: #fafafa;
+}
+.vendors-list { display: flex; flex-direction: column; gap: 10px; }
+.vendor-row {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+    gap: 16px;
+    align-items: center;
+    padding: 12px 14px;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    background: #fff;
+}
+.vendor-row.vendor-urgent { border-color: #f59e0b; background: #fffbeb; }
+.vendor-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.vendor-main .role-pill { align-self: flex-start; }
+.vendor-notes { font-size: 0.85rem; }
+.vendor-warning { color: #b45309; font-size: 0.85rem; font-weight: 600; }
+.vendor-money { display: flex; flex-direction: column; gap: 4px; font-size: 0.9rem; text-align: left; }
+.vendor-actions { display: flex; gap: 6px; }
+.status-select { padding: 4px 8px; border-radius: 999px; border: 1px solid var(--border); font-size: 0.85rem; }
+.status-select.status-not_paid { background: #fee2e2; }
+.status-select.status-deposit_paid { background: #fef3c7; }
+.status-select.status-fully_paid { background: #dcfce7; }
+@media (max-width: 720px) {
+    .vendor-row { grid-template-columns: 1fr; }
+    .vendor-money { text-align: right; }
+}
