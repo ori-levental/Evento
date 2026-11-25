@@ -558,6 +558,165 @@ async function openOverview(eventId) {
     }
 
     showOnlyView("event-overview-view");
+    closeVendorForm();
+    document.getElementById("vendor-filter").value = "";
+    await loadVendors();
+}
+
+/* ==========================================================
+   VENDOR MANAGEMENT (MODULE 4)
+   ========================================================== */
+
+const VENDOR_CATEGORY_LABELS = {
+    Venue: "אולם / מקום",
+    Catering: "קייטרינג",
+    Photography: "צילום",
+    Music: "מוזיקה / DJ",
+    Decoration: "עיצוב",
+    Other: "אחר",
+};
+const PAYMENT_STATUS_LABELS = {
+    not_paid: "לא שולם",
+    deposit_paid: "שולמה מקדמה",
+    fully_paid: "שולם במלואו",
+};
+let cachedVendors = [];
+
+function escapeHtml(value) {
+    return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
+    }[ch]));
+}
+
+function formatShekels(amount) {
+    return "₪" + Number(amount || 0).toLocaleString("he-IL", { maximumFractionDigits: 2 });
+}
+
+function daysUntilCurrentEvent() {
+    if (!currentOverviewEvent) return null;
+    const eventDay = new Date(currentOverviewEvent.event_date + "T00:00:00");
+    return Math.ceil((eventDay - new Date()) / 86400000);
+}
+
+async function loadVendors() {
+    if (!currentOverviewEvent) return;
+    const container = document.getElementById("vendors-list");
+    const category = document.getElementById("vendor-filter").value;
+    let url = `/api/vendors?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
+    if (category) url += `&category=${encodeURIComponent(category)}`;
+
+    const { data } = await apiRequest(url, "GET");
+    if (!data.ok) {
+        container.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
+        return;
+    }
+    cachedVendors = data.vendors;
+    const s = data.summary;
+    document.getElementById("vs-count").textContent = s.vendor_count;
+    document.getElementById("vs-total").textContent = formatShekels(s.total_quoted);
+    document.getElementById("vs-paid").textContent = formatShekels(s.total_paid);
+    document.getElementById("vs-balance").textContent = formatShekels(s.balance_due);
+
+    if (cachedVendors.length === 0) {
+        container.innerHTML = `<div class="empty-state">${category ? "אין ספקים בקטגוריה זו." : "עדיין לא נוספו ספקים לאירוע. לחץ על \"+ הוסף ספק\" כדי להתחיל."}</div>`;
+        return;
+    }
+
+    const days = daysUntilCurrentEvent();
+    const urgent = days !== null && days >= 0 && days <= 7;
+    container.innerHTML = cachedVendors.map((v) => {
+        const owes = v.balance_due > 0;
+        const warn = urgent && owes;
+        const contact = [v.phone, v.email].filter(Boolean).map(escapeHtml).join(" · ");
+        return `
+        <div class="vendor-row ${warn ? "vendor-urgent" : ""}">
+            <div class="vendor-main">
+                <span class="role-pill">${escapeHtml(VENDOR_CATEGORY_LABELS[v.category] || v.category)}</span>
+                <strong>${escapeHtml(v.name)}</strong>
+                <span class="muted-text">${contact}</span>
+                ${v.notes ? `<span class="muted-text vendor-notes">${escapeHtml(v.notes)}</span>` : ""}
+                ${warn ? `<span class="vendor-warning">⚠️ נותרו ${days} ימים לאירוע ויש יתרה פתוחה</span>` : ""}
+            </div>
+            <div class="vendor-money">
+                <span>הצעה: <strong>${formatShekels(v.quoted_price)}</strong></span>
+                <span>יתרה: <strong class="${owes ? "balance" : "paid"}">${formatShekels(v.balance_due)}</strong></span>
+                <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום">
+                    ${Object.entries(PAYMENT_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === v.payment_status ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+            </div>
+            <div class="vendor-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openVendorForm('${v.vendor_id}')">ערוך</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteVendor('${v.vendor_id}')">מחק</button>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function openVendorForm(vendorId = "") {
+    const v = cachedVendors.find((x) => x.vendor_id === vendorId);
+    document.getElementById("vendor-id").value = v ? v.vendor_id : "";
+    document.getElementById("vendor-name").value = v ? v.name : "";
+    document.getElementById("vendor-category").value = v ? v.category : (document.getElementById("vendor-filter").value || "Venue");
+    document.getElementById("vendor-phone").value = v ? v.phone : "";
+    document.getElementById("vendor-email").value = v ? v.email : "";
+    document.getElementById("vendor-price").value = v && v.quoted_price ? v.quoted_price : "";
+    document.getElementById("vendor-deposit").value = v && v.deposit ? v.deposit : "";
+    document.getElementById("vendor-status").value = v ? v.payment_status : "not_paid";
+    document.getElementById("vendor-notes").value = v ? v.notes : "";
+    document.getElementById("vendor-save-btn").textContent = v ? "עדכן ספק" : "שמור ספק";
+    document.getElementById("vendor-form").classList.remove("hidden");
+    document.getElementById("vendor-name").focus();
+}
+
+function closeVendorForm() {
+    document.getElementById("vendor-form").classList.add("hidden");
+    document.getElementById("vendor-form").reset();
+    document.getElementById("vendor-id").value = "";
+}
+
+async function handleSaveVendor(event) {
+    event.preventDefault();
+    hideAlert();
+    const vendorId = document.getElementById("vendor-id").value;
+    const payload = {
+        name: document.getElementById("vendor-name").value,
+        category: document.getElementById("vendor-category").value,
+        phone: document.getElementById("vendor-phone").value,
+        email: document.getElementById("vendor-email").value,
+        quoted_price: document.getElementById("vendor-price").value || 0,
+        deposit: document.getElementById("vendor-deposit").value || 0,
+        payment_status: document.getElementById("vendor-status").value,
+        notes: document.getElementById("vendor-notes").value,
+    };
+    let endpoint = "/api/vendors/create";
+    if (vendorId) {
+        endpoint = "/api/vendors/update";
+        payload.vendor_id = vendorId;
+    } else {
+        payload.event_id = currentOverviewEvent.event_id;
+    }
+    const { data } = await apiRequest(endpoint, "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message, "success");
+    closeVendorForm();
+    await loadVendors();
+}
+
+async function updateVendorStatus(vendorId, status) {
+    const { data } = await apiRequest("/api/vendors/update", "POST", { vendor_id: vendorId, payment_status: status });
+    if (!data.ok) showAlert(data.error, "error");
+    await loadVendors();
+}
+
+async function deleteVendor(vendorId) {
+    const v = cachedVendors.find((x) => x.vendor_id === vendorId);
+    if (!confirm(`למחוק את הספק "${v ? v.name : ""}"?`)) return;
+    const { data } = await apiRequest("/api/vendors/delete", "POST", { vendor_id: vendorId });
+    showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
+    await loadVendors();
 }
 
 async function handleSaveEvent(event) {
