@@ -1,0 +1,70 @@
+# Evento CI – runs on every pull request to master and every push to master.
+# 1. Unit + API tests on Python 3.12 (with coverage report)
+# 2. Docker: builds both images and runs a smoke test through nginx -> backend
+name: CI
+
+on:
+  pull_request:
+    branches: [master]
+  push:
+    branches: [master]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    name: Unit & API tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install coverage
+        run: pip install coverage==7.6.1
+
+      - name: Run tests with coverage
+        run: |
+          coverage run --source=modules -m unittest discover -s tests -v
+          coverage report -m --skip-empty | tee coverage.txt
+          echo '### Test coverage' >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          tail -n 25 coverage.txt >> "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+
+  docker:
+    name: Docker build & smoke test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: tests
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build and start the stack
+        run: docker compose up --build -d --wait
+
+      - name: Smoke test (frontend + API through nginx)
+        run: |
+          curl -fsS http://localhost:8080/ | grep -q "Evento"
+          curl -fsS -X POST http://localhost:8080/api/auth/register \
+            -H "Content-Type: application/json" \
+            -d '{"first_name":"Ci","last_name":"Bot","email":"ci.bot@example.com","password":"Passw0rd!","confirm_password":"Passw0rd!"}' \
+            | grep -q '"ok": true'
+          code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/api/vendors?event_id=x")
+          test "$code" = "401"
+
+      - name: Run tests inside the container
+        run: docker compose --profile test run --build --rm tests
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

@@ -27,6 +27,13 @@ The project is architected with **strict backend module isolation (Zero Backend 
    - Automated email notifications upon sharing, collaborator listing, access permission checks (`has_event_access`), and collaborator removal.
    - Dedicated SQLite database: `evento_collaboration.db` (`SQLiteCollaborationRepository`).
 
+4. **`modules/vendor_management/` – Vendor Management (Epic: Vendor Management)**
+   - Add, edit, delete and filter the vendors of each event (Venue, Catering, Photography, Music, Decoration, Other).
+   - Quotes, deposits and payment status (`not_paid` / `deposit_paid` / `fully_paid`) with an automatic budget summary (total quoted, paid, balance due).
+   - Role-based access injected by the gateway: event owner and co-organizers can edit, viewers can only read, everyone else gets `403`; anonymous requests get `401`.
+   - API: `GET /api/vendors?event_id=&category=`, `POST /api/vendors/create`, `POST /api/vendors/update`, `POST /api/vendors/delete`.
+   - Dedicated SQLite database: `evento_vendors.db` (`SQLiteVendorRepository`).
+
 ---
 
 ## Running with Docker (recommended)
@@ -49,7 +56,7 @@ To wipe it: `docker compose down -v`.
 Run the full test suite inside a container:
 
 ```powershell
-docker compose --profile test run --rm tests
+docker compose --profile test run --build --rm tests
 ```
 
 ### Project structure
@@ -66,6 +73,10 @@ Enento/
 ├── .env.example                # template – copy to .env (never committed)
 └── .gitignore
 ```
+
+### Continuous Integration
+
+Every pull request to `master` runs `.github/workflows/ci.yml`: unit + API tests with a coverage report, then a Docker build with a smoke test through nginx.
 
 ### Git workflow / PR policy
 
@@ -92,7 +103,7 @@ Open in your browser:
 
 ## Running Unit & API Tests
 
-All 15 automated unit and API tests in `tests/` use the `Israel Israeli` (`israel.israeli@example.com`) persona and run with zero external dependencies:
+All 31 automated unit and API tests in `tests/` use the `Israel Israeli` (`israel.israeli@example.com`) persona and run with zero external dependencies:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
