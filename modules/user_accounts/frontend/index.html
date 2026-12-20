@@ -121,6 +121,34 @@
             </form>
         </main>
 
+        <!-- PUBLIC GUEST RSVP PORTAL (NO LOGIN REQUIRED - Epic #21) -->
+        <section id="rsvp-view" class="card narrow-card hidden">
+            <h2>📩 אישור הגעה לאירוע (RSVP)</h2>
+            <p class="muted-text" id="rsvp-event-info">טוען פרטי הזמנה...</p>
+            <form id="rsvp-public-form" class="mt-16" onsubmit="handleSubmitPublicRsvp(event)">
+                <input type="hidden" id="rsvp-token-input">
+                <div class="form-group">
+                    <label>שלום, <strong id="rsvp-guest-name"></strong></label>
+                </div>
+                <div class="form-group">
+                    <label for="rsvp-public-status">האם תגיע/י לאירוע?</label>
+                    <select id="rsvp-public-status" required>
+                        <option value="attending">כן, מגיע/ה בשמחה!</option>
+                        <option value="declined">לצערי לא אוכל להגיע</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label for="rsvp-public-plus">מספר מלווים נוספים (0–10)</label>
+                    <input type="number" id="rsvp-public-plus" min="0" max="10" value="0">
+                </div>
+                <div class="form-group">
+                    <label for="rsvp-public-dietary">הערות תזונה / אלרגיות</label>
+                    <input type="text" id="rsvp-public-dietary" maxlength="300" placeholder="צמחוני, טבעוני, ללא גלוטן...">
+                </div>
+                <button type="submit" class="btn btn-primary full-width">שלח אישור הגעה</button>
+            </form>
+        </section>
+
         <!-- VIEW 2: FORGOT PASSWORD -->
         <section id="forgot-view" class="card narrow-card hidden">
             <h2>שחזור ואיפוס סיסמה באמצעות המייל</h2>
@@ -255,6 +283,8 @@
             <div class="overview-actions">
                 <button type="button" class="btn btn-secondary" onclick="openEditFromOverview()">ערוך פרטי אירוע</button>
                 <button type="button" class="btn btn-primary" onclick="openCollabForCurrentEvent()">🤝 שתף מארגנים לאירוע זה</button>
+                <button type="button" class="btn btn-outline" onclick="scrollToSection('guests-section')">👥 מוזמנים ו-RSVP</button>
+                <button type="button" class="btn btn-outline" onclick="scrollToSection('tasks-section')">✅ משימות</button>
                 <button type="button" class="btn btn-outline" onclick="scrollToAiSection()">🤖 עוזר AI לתכנון</button>
                 <button type="button" class="btn btn-danger" onclick="deleteFromOverview()">מחק אירוע</button>
             </div>
@@ -345,6 +375,141 @@
                 </form>
 
                 <div id="vendors-list" class="vendors-list"></div>
+            </div>
+
+            <!-- GUEST MANAGEMENT & PUBLIC RSVP (Module 6 - Epics #1 & #21) -->
+            <div id="guests-section" class="vendors-section">
+                <div class="section-header">
+                    <div>
+                        <h3>👥 רשימת מוזמנים ואישורי הגעה (RSVP)</h3>
+                        <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.</p>
+                    </div>
+                    <div class="vendor-toolbar">
+                        <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון" oninput="loadGuests()">
+                        <select id="guest-filter" onchange="loadGuests()" aria-label="סינון לפי סטטוס RSVP">
+                            <option value="">כל הסטטוסים</option>
+                            <option value="attending">מגיע</option>
+                            <option value="pending">ממתין</option>
+                            <option value="declined">לא מגיע</option>
+                        </select>
+                        <button type="button" id="guest-add-btn" class="btn btn-primary" onclick="openGuestForm()">+ הוסף מוזמן</button>
+                    </div>
+                </div>
+
+                <div class="vendor-summary">
+                    <div class="detail-box"><span class="detail-label">סה״כ מוזמנים</span><strong id="gs-total">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">מגיעים</span><strong id="gs-attending">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">ממתינים</span><strong id="gs-pending">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">סה״כ משתתפים מאושרים</span><strong id="gs-headcount">0</strong></div>
+                </div>
+
+                <form id="guest-form" class="vendor-form hidden" onsubmit="handleSaveGuest(event)">
+                    <input type="hidden" id="guest-id">
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="guest-name">שם המוזמן</label>
+                            <input type="text" id="guest-name" maxlength="80" placeholder="למשל: דוד כהן" required>
+                        </div>
+                        <div class="form-group">
+                            <label for="guest-email">אימייל</label>
+                            <input type="email" id="guest-email" placeholder="david@example.com">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="guest-phone">טלפון</label>
+                            <input type="tel" id="guest-phone" placeholder="052-1234567">
+                        </div>
+                        <div class="form-group">
+                            <label for="guest-status">סטטוס RSVP</label>
+                            <select id="guest-status">
+                                <option value="pending">ממתין</option>
+                                <option value="attending">מגיע</option>
+                                <option value="declined">לא מגיע</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="guest-plus-ones">מלווים (Plus Ones)</label>
+                            <input type="number" id="guest-plus-ones" min="0" max="10" value="0">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="guest-dietary">הערות תזונה / אלרגיות</label>
+                        <input type="text" id="guest-dietary" maxlength="300" placeholder="צמחוני, ללא גלוטן...">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" id="guest-save-btn">שמור מוזמן</button>
+                        <button type="button" class="btn btn-outline" onclick="closeGuestForm()">ביטול</button>
+                    </div>
+                </form>
+
+                <div id="guests-list" class="vendors-list"></div>
+            </div>
+
+            <!-- EVENT TASK MANAGEMENT (Module 7 - Epic #11) -->
+            <div id="tasks-section" class="vendors-section">
+                <div class="section-header">
+                    <div>
+                        <h3>✅ משימות האירוע</h3>
+                        <p class="muted-text">מעקב משימות, עדיפויות ותאריכי יעד להשלמת התכנון.</p>
+                    </div>
+                    <div class="vendor-toolbar">
+                        <select id="task-filter" onchange="loadTasks()" aria-label="סינון משימות לפי סטטוס">
+                            <option value="">כל המשימות</option>
+                            <option value="todo">לביצוע</option>
+                            <option value="in_progress">בתהליך</option>
+                            <option value="done">הושלם</option>
+                        </select>
+                        <button type="button" id="task-add-btn" class="btn btn-primary" onclick="openTaskForm()">+ הוסף משימה</button>
+                    </div>
+                </div>
+
+                <div class="vendor-summary">
+                    <div class="detail-box"><span class="detail-label">סה״כ משימות</span><strong id="ts-total">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">לביצוע</span><strong id="ts-todo">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">הושלמו</span><strong id="ts-done">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">התקדמות</span><strong id="ts-pct">0%</strong></div>
+                </div>
+
+                <form id="task-form" class="vendor-form hidden" onsubmit="handleSaveTask(event)">
+                    <input type="hidden" id="task-id">
+                    <div class="form-group">
+                        <label for="task-title">כותרת המשימה</label>
+                        <input type="text" id="task-title" maxlength="120" placeholder="למשל: אישור תפריט מול הקייטרינג" required>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="task-due-date">תאריך יעד</label>
+                            <input type="date" id="task-due-date">
+                        </div>
+                        <div class="form-group">
+                            <label for="task-priority">עדיפות</label>
+                            <select id="task-priority">
+                                <option value="low">נמוכה</option>
+                                <option value="medium" selected>בינונית</option>
+                                <option value="high">גבוהה</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="task-status">סטטוס</label>
+                            <select id="task-status">
+                                <option value="todo">לביצוע</option>
+                                <option value="in_progress">בתהליך</option>
+                                <option value="done">הושלם</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label for="task-notes">הערות</label>
+                        <input type="text" id="task-notes" maxlength="500" placeholder="פרטים נוספים למשימה...">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" class="btn btn-primary" id="task-save-btn">שמור משימה</button>
+                        <button type="button" class="btn btn-outline" onclick="closeTaskForm()">ביטול</button>
+                    </div>
+                </form>
+
+                <div id="tasks-list" class="vendors-list"></div>
             </div>
 
             <!-- AI PLANNING ASSISTANT (Module 5 - Epics #31 & #116, US #438) -->
