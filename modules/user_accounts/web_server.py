@@ -31,6 +31,17 @@ from modules.guest_management.web_server import (
     GuestManagementAppContext,
     handle_api_request as handle_guests_api_request,
 )
+from modules.supabase_db import (
+    SupabaseAIRepository,
+    SupabaseCollaborationRepository,
+    SupabaseEventRepository,
+    SupabaseGuestRepository,
+    SupabaseRestClient,
+    SupabaseTaskRepository,
+    SupabaseUserRepository,
+    SupabaseVendorRepository,
+    is_supabase_configured,
+)
 from modules.task_management.repository import SQLiteTaskRepository, TaskRepository
 from modules.task_management.web_server import (
     TaskManagementAppContext,
@@ -146,8 +157,14 @@ class UserAccountsAppContext:
         ai_repository: Optional[AIRepository] = None,
         guest_repository: Optional[GuestRepository] = None,
         task_repository: Optional[TaskRepository] = None,
+        supabase_client: Optional[SupabaseRestClient] = None,
     ) -> None:
         self.sent_emails: List[Dict[str, str]] = []
+        load_dotenv_if_present()
+
+        use_supabase = supabase_client is not None or is_supabase_configured()
+        sb_client = supabase_client if supabase_client is not None else (SupabaseRestClient() if use_supabase else None)
+        self.db_backend = "Supabase Cloud" if sb_client is not None else "Local SQLite"
 
         def email_sender(to_email: str, subject: str, body: str) -> None:
             sent_via_smtp = False
@@ -167,7 +184,9 @@ class UserAccountsAppContext:
             )
 
         # Module 1: User Accounts (isolated repository & services)
-        self.repository = repository or SQLiteUserRepository(data_path("evento_users.db"))
+        self.repository = repository or (
+            SupabaseUserRepository(sb_client) if sb_client is not None else SQLiteUserRepository(data_path("evento_users.db"))
+        )
         self.account_service = UserAccountService(
             repository=self.repository,
             email_sender=email_sender,
@@ -179,11 +198,15 @@ class UserAccountsAppContext:
 
         # Module 2: Core Event Management (isolated repository & service)
         self.event_ctx = EventManagementAppContext(
-            repository=event_repository or SQLiteEventRepository(data_path("evento_events.db"))
+            repository=event_repository or (
+                SupabaseEventRepository(sb_client) if sb_client is not None else SQLiteEventRepository(data_path("evento_events.db"))
+            )
         )
 
         # Module 3: Event Collaboration (isolated repository & service)
-        collab_repo = collaboration_repository or SQLiteCollaborationRepository(data_path("evento_collaboration.db"))
+        collab_repo = collaboration_repository or (
+            SupabaseCollaborationRepository(sb_client) if sb_client is not None else SQLiteCollaborationRepository(data_path("evento_collaboration.db"))
+        )
         self.collab_ctx = EventCollaborationAppContext(repository=collab_repo)
         self.collab_ctx.sent_emails = self.sent_emails
         self.collab_ctx.service = EventCollaborationService(
@@ -193,27 +216,34 @@ class UserAccountsAppContext:
 
         # Module 4: Vendor Management (isolated repository; access rules injected here)
         self.vendor_ctx = VendorManagementAppContext(
-            repository=vendor_repository or SQLiteVendorRepository(data_path("evento_vendors.db")),
+            repository=vendor_repository or (
+                SupabaseVendorRepository(sb_client) if sb_client is not None else SQLiteVendorRepository(data_path("evento_vendors.db"))
+            ),
             access_checker=self.event_access_level,
         )
 
         # Module 5: Context-Aware AI Planning Assistant (isolated repository; read-only context injected)
-        load_dotenv_if_present()
         self.ai_ctx = AIAssistantAppContext(
-            repository=ai_repository or SQLiteAIRepository(data_path("evento_ai.db")),
+            repository=ai_repository or (
+                SupabaseAIRepository(sb_client) if sb_client is not None else SQLiteAIRepository(data_path("evento_ai.db"))
+            ),
             access_checker=self.event_access_level,
             context_provider=self.build_ai_event_context,
         )
 
         # Module 6: Guest Management & Public RSVP Portal (Epics #1 & #21)
         self.guest_ctx = GuestManagementAppContext(
-            repository=guest_repository or SQLiteGuestRepository(data_path("evento_guests.db")),
+            repository=guest_repository or (
+                SupabaseGuestRepository(sb_client) if sb_client is not None else SQLiteGuestRepository(data_path("evento_guests.db"))
+            ),
             access_checker=self.event_access_level,
         )
 
         # Module 7: Event Task Management (Epic #11)
         self.task_ctx = TaskManagementAppContext(
-            repository=task_repository or SQLiteTaskRepository(data_path("evento_tasks.db")),
+            repository=task_repository or (
+                SupabaseTaskRepository(sb_client) if sb_client is not None else SQLiteTaskRepository(data_path("evento_tasks.db"))
+            ),
             access_checker=self.event_access_level,
         )
 
@@ -633,7 +663,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
     ctx = UserAccountsAppContext()
     handler_cls = create_request_handler(ctx)
     server = HTTPServer((host, port), handler_cls)
-    print(f"Evento Unified Server (Modules 1-7) running at http://{host}:{port}")
+    print(f"Evento Unified Server (Modules 1-7 | DB: {ctx.db_backend}) running at http://{host}:{port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

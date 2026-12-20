@@ -61,6 +61,16 @@ Open in your browser:
 
 ---
 
+## Optional: Shared Cloud Database via Supabase (`.env`)
+
+By default (and in offline CI), Evento stores data in local SQLite files. To connect all 7 modules to a **shared Supabase cloud database** (Stage 3):
+
+1. Create a free project at [supabase.com](https://supabase.com).
+2. Open **SQL Editor** in Supabase and run [`docs/supabase_schema.sql`](docs/supabase_schema.sql) once to create all 9 tables.
+3. Add `SUPABASE_URL` (Project URL) and `SUPABASE_KEY` (Project API key) to your local `.env` file and restart the server.
+
+---
+
 ## Optional: Real SMTP Email Delivery (`.env`)
 
 By default, verification codes and collaboration invitations are logged and displayed in the in-app notification center. To also send **real emails** via SMTP TLS (e.g., Gmail):
