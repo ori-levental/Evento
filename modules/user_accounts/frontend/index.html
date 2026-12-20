@@ -255,6 +255,7 @@
             <div class="overview-actions">
                 <button type="button" class="btn btn-secondary" onclick="openEditFromOverview()">ערוך פרטי אירוע</button>
                 <button type="button" class="btn btn-primary" onclick="openCollabForCurrentEvent()">🤝 שתף מארגנים לאירוע זה</button>
+                <button type="button" class="btn btn-outline" onclick="scrollToAiSection()">🤖 עוזר AI לתכנון</button>
                 <button type="button" class="btn btn-danger" onclick="deleteFromOverview()">מחק אירוע</button>
             </div>
 
@@ -344,6 +345,32 @@
                 </form>
 
                 <div id="vendors-list" class="vendors-list"></div>
+            </div>
+
+            <!-- AI PLANNING ASSISTANT (Module 5 - Epics #31 & #116, US #438) -->
+            <div id="ai-assistant-section" class="ai-section">
+                <div class="section-header">
+                    <div>
+                        <h3>🤖 עוזר תכנון AI מותאם אישית</h3>
+                        <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע (מצב קריאה והמלצה בלבד).</p>
+                    </div>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="handleClearAiHistory()">נקה שיחה</button>
+                </div>
+
+                <div class="ai-quick-actions">
+                    <button type="button" class="btn btn-secondary btn-sm" onclick="requestAiRecommendations('all')">✨ סקירה מלאה</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('tasks')">📋 משימות מומלצות</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('budget')">💰 ניתוח תקציב</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('vendors')">🧾 ספקים חסרים</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('timeline')">⏳ לוח זמנים</button>
+                </div>
+
+                <div id="ai-chat-messages" class="ai-chat-box"></div>
+
+                <form id="ai-chat-form" class="ai-chat-form" onsubmit="handleSendAiMessage(event)">
+                    <input type="text" id="ai-chat-input" maxlength="1000" placeholder="שאל את עוזר ה-AI על האירוע (למשל: מה חסר לי בתקציב או בספקים?)" required>
+                    <button type="submit" class="btn btn-primary" id="ai-send-btn">שלח</button>
+                </form>
             </div>
         </section>
 
