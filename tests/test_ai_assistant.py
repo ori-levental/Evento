@@ -211,6 +211,24 @@ class TestAIAssistantModule(unittest.TestCase):
         empty_key_client = GeminiRestClient(api_key="")
         self.assertIsNone(empty_key_client("תן טיפ", ctx, []))
 
+        # 404 on configured model automatically falls back to DEFAULT_MODEL (gemini-2.5-flash)
+        tried_urls = []
+
+        def _fallback_404_post(url, payload, headers, timeout):
+            tried_urls.append(url)
+            if "deprecated-model" in url:
+                raise urllib_error.HTTPError(url, 404, "Not Found", {}, None)
+            return {"candidates": [{"content": {"parts": [{"text": "תשובה ממודל גיבוי"}]}}]}
+
+        fallback_client = GeminiRestClient(
+            api_key="test-key-not-real",
+            model="deprecated-model",
+            http_post=_fallback_404_post,
+        )
+        self.assertEqual(fallback_client("תן טיפ", ctx, []), "תשובה ממודל גיבוי")
+        self.assertEqual(len(tried_urls), 2)
+        self.assertIn(GeminiRestClient.DEFAULT_MODEL, tried_urls[1])
+
     def test_sqlite_repository_persists_limits_and_clears(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_ai.db")
