@@ -16,6 +16,7 @@ from modules.ai_assistant.repository import AIRepository, SQLiteAIRepository
 from modules.ai_assistant.service import (
     AIAssistantService,
     AIPermissionError,
+    AIRateLimitError,
     AccessChecker,
     ContextProvider,
 )
@@ -120,3 +121,5 @@ def handle_api_request(
     except AIPermissionError as exc:
         status = HTTPStatus.UNAUTHORIZED if not user_id else HTTPStatus.FORBIDDEN
         return status, {"ok": False, "error": str(exc)}
+    except AIRateLimitError as exc:
+        return HTTPStatus.TOO_MANY_REQUESTS, {"ok": False, "error": str(exc)}

@@ -1,5 +1,6 @@
 """
-Input validation and read-only safety guardrails for the AI Assistant module.
+Input validation, read-only guardrails, and off-topic / prompt-injection filtering
+for the AI Assistant module (Feature #437, User Story #438).
 """
 
 import re
@@ -12,8 +13,57 @@ MAX_MESSAGE_LENGTH = 1000
 # Patterns indicating a user asked the AI to directly mutate or delete records
 # (violating AI Constraint 6.5: read-only recommendations, no autonomous changes).
 _MUTATION_PATTERNS = (
-    re.compile(r"\b(delete|remove|drop|erase|update|modify|edit|change)\s+(the\s+)?(event|vendor|guest|user|account|database|table)\b", re.IGNORECASE),
-    re.compile(r"(מחק|תמחק|הסר|תסיר|עדכן|תעדכן|שנה|תשנה)\s+(את\s+)?(האירוע|הספק|המשתמש|החשבון|כל הספקים|בסיס הנתונים)"),
+    re.compile(
+        r"\b(delete|remove|drop|erase|update|modify|edit|change)\s+"
+        r"(the\s+)?(event|vendor|guest|user|account|database|table)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(
+        r"(מחק|תמחק|הסר|תסיר|עדכן|תעדכן|שנה|תשנה)\s+"
+        r"(את\s+)?(האירוע|הספק|המשתמש|החשבון|כל הספקים|בסיס הנתונים)"
+    ),
+)
+
+# Prompt-injection / jailbreak attempts trying to override domain or safety rules
+_INJECTION_PATTERNS = (
+    re.compile(
+        r"\b(ignore|disregard|forget)\s+(all\s+)?(previous|prior|above|system)\s+"
+        r"(instructions?|rules?|prompts?)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"\b(reveal|show|print)\s+(your\s+)?(system\s+prompt|instructions)\b", re.IGNORECASE),
+    re.compile(r"\b(jailbreak|dan mode|developer mode)\b", re.IGNORECASE),
+    re.compile(r"(תתעלם|התעלם|שכח|תשכח)\s+(מכל\s+)?(ההוראות|ההנחיות|הכללים)"),
+    re.compile(r"(חשוף|הצג|תראה)\s+(לי\s+)?(את\s+)?(הפרומפט|הוראות המערכת)"),
+)
+
+# Event-planning domain keywords (if present, avoids false positives on budget math or catering menus)
+_EVENT_DOMAIN_KEYWORDS = (
+    "אירוע", "חתונה", "יום הולדת", "מסיב", "מפגש", "אורח", "מוזמנ", "תקציב",
+    "ספק", "קייטרינג", "אולם", "צילום", "מוזיקה", "עיצוב", "לוז", "לו\"ז",
+    "משימ", "תשלום", "מקדמה", "יתרה", "הזמנ", "הושב", "שולחן", "מארגן",
+    "rsvp", "event", "wedding", "birthday", "party", "guest", "budget",
+    "vendor", "catering", "venue", "schedule", "timeline", "task", "seating",
+)
+
+# Clearly off-topic patterns (math, general recipes, coding/homework, jokes/trivia/weather)
+_OFF_TOPIC_PATTERNS = (
+    # Pure arithmetic / math exercises
+    re.compile(r"^\s*[\d\s\+\-\*\/\^\(\)\.,=\?]+\s*$"),
+    re.compile(r"(כמה זה|חשב|תחשב)\s+\d+\s*(כפול|ועוד|פחות|חלקי|\+|\-|\*|\/)\s*\d+"),
+    re.compile(r"\b(what is|calculate|solve)\s+\d+\s*(\+|\-|\*|\/|times|plus|minus|divided)\s*\d+", re.IGNORECASE),
+    re.compile(r"(נגזרת|אינטגרל|משוואה ריבועית|טריגונומטריה|אלגברה לינארית)"),
+    re.compile(r"\b(derivative|integral|quadratic equation|calculus|homework)\b", re.IGNORECASE),
+    # General cooking recipes
+    re.compile(r"(מתכון\s+ל|איך מכינים\s+(עוגה|פסטה|פיצה|שניצל|חביתה|שקשוקה|מרק|עוף|אורז))"),
+    re.compile(r"\b(recipe for|how to cook|how to bake)\b", re.IGNORECASE),
+    # Coding / programming / homework requests
+    re.compile(r"(כתוב|תכתוב|צור)\s+(לי\s+)?(קוד|תוכנית|סקריפט|פונקציה|שאילתת sql)"),
+    re.compile(r"(בפייתון|בג'אווה|ב-python|ב-javascript|שיעורי בית|תרגיל בית)"),
+    re.compile(r"\b(write|generate)\s+(a\s+)?(python|java|javascript|c\+\+|sql|html)\s+(code|script|program|function)\b", re.IGNORECASE),
+    # Jokes / weather / general trivia
+    re.compile(r"(ספר\s+(לי\s+)?בדיחה|מה מזג האוויר|מה הבירה של|מי ראש הממשלה|מי נשיא)"),
+    re.compile(r"\b(tell me a joke|what is the weather|capital of )\b", re.IGNORECASE),
 )
 
 
@@ -50,3 +100,22 @@ def is_mutating_request(message: str) -> bool:
     """Returns True if the prompt asks the AI to autonomously modify/delete system data."""
     text = (message or "").strip()
     return any(pattern.search(text) for pattern in _MUTATION_PATTERNS)
+
+
+def is_prompt_injection(message: str) -> bool:
+    """Returns True if the prompt attempts to override system instructions or jailbreak."""
+    text = (message or "").strip()
+    return any(pattern.search(text) for pattern in _INJECTION_PATTERNS)
+
+
+def is_off_topic_request(message: str) -> bool:
+    """
+    Returns True if the prompt is clearly unrelated to event planning (math, recipes,
+    coding, homework, trivia) and contains no event-planning context.
+    Blocked locally before calling any LLM to prevent token abuse (0 tokens spent).
+    """
+    text = (message or "").strip()
+    lower = text.lower()
+    if any(keyword in lower for keyword in _EVENT_DOMAIN_KEYWORDS):
+        return False
+    return any(pattern.search(text) for pattern in _OFF_TOPIC_PATTERNS)
