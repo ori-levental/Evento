@@ -11,7 +11,7 @@ def run() -> None:
         page = browser.new_page()
         register_and_login_ui(page, prefix="tc08")
         create_event_ui(page, name="אירוע משימות", event_type="Party", attendees=60)
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#tasks-section", timeout=10000)
 
         page.click("#task-add-btn")

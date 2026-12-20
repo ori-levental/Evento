@@ -11,7 +11,7 @@ def run() -> None:
         page = browser.new_page()
         register_and_login_ui(page, prefix="tc04")
         create_event_ui(page, name="יום הולדת 50", event_type="Birthday", attendees=80)
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#event-overview-view:not(.hidden)", timeout=10000)
         assert "יום הולדת 50" in page.locator("#overview-name").inner_text()
         assert "80" in page.locator("#overview-attendees").inner_text()

@@ -13,7 +13,7 @@ def run() -> None:
         page = context.new_page()
         register_and_login_ui(page, prefix="tc07")
         create_event_ui(page, name="חתונת RSVP", event_type="Wedding", attendees=100)
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#guests-section", timeout=10000)
 
         page.click("#guest-add-btn")
@@ -44,7 +44,7 @@ def run() -> None:
 
         # Reload organizer guest list -> confirmed headcount should be 3 (1 + 2 plus-ones)
         page.reload(wait_until="networkidle")
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#gs-headcount", timeout=10000)
         assert page.locator("#gs-headcount").inner_text().strip() == "3"
         browser.close()
