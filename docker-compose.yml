@@ -46,5 +46,20 @@ services:
     working_dir: /app
     command: ["python", "-m", "unittest", "discover", "-s", "tests", "-v"]
 
+  e2e:
+    build:
+      context: .
+      dockerfile: docker/e2e/Dockerfile
+    profiles: ["e2e"]
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_started
+    environment:
+      EVENTO_E2E_URL: http://frontend:80
+    working_dir: /app
+    command: ["python", "tests/e2e/run_all_e2e_tests.py"]
+
 volumes:
   evento-data:
