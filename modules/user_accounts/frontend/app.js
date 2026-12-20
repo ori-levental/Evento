@@ -561,6 +561,7 @@ async function openOverview(eventId) {
     closeVendorForm();
     document.getElementById("vendor-filter").value = "";
     await loadVendors();
+    await loadAiHistory();
 }
 
 /* ==========================================================
@@ -717,6 +718,103 @@ async function deleteVendor(vendorId) {
     const { data } = await apiRequest("/api/vendors/delete", "POST", { vendor_id: vendorId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadVendors();
+}
+
+/* ==========================================================
+   AI PLANNING ASSISTANT (MODULE 5 - EPICS #31 & #116, US #438)
+   ========================================================== */
+
+function scrollToAiSection() {
+    const el = document.getElementById("ai-assistant-section");
+    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function renderAiMessages(messages) {
+    const box = document.getElementById("ai-chat-messages");
+    if (!box) return;
+    if (!messages || messages.length === 0) {
+        box.innerHTML = `<div class="empty-state">עדיין אין הודעות בצ'אט. לחץ על אחד מכפתורי ההמלצות המהירות למעלה או כתוב שאלה על האירוע.</div>`;
+        return;
+    }
+    box.innerHTML = messages.map((m) => {
+        const isUser = m.role === "user";
+        const sourceBadge = isUser
+            ? "אתה"
+            : (m.source === "gemini" ? "Evento AI · Gemini" : "Evento AI · Context Engine");
+        return `
+        <div class="ai-msg ${isUser ? "ai-msg-user" : "ai-msg-assistant"}">
+            <div class="ai-msg-meta">${escapeHtml(sourceBadge)}</div>
+            <div class="ai-msg-body">${escapeHtml(m.content)}</div>
+        </div>`;
+    }).join("");
+    box.scrollTop = box.scrollHeight;
+}
+
+async function loadAiHistory() {
+    if (!currentOverviewEvent) return;
+    const { data } = await apiRequest(
+        `/api/ai/history?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`,
+        "GET"
+    );
+    if (!data.ok) {
+        const box = document.getElementById("ai-chat-messages");
+        if (box) box.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
+        return;
+    }
+    renderAiMessages(data.messages);
+}
+
+async function handleSendAiMessage(event) {
+    event.preventDefault();
+    if (!currentOverviewEvent) return;
+    const input = document.getElementById("ai-chat-input");
+    const btn = document.getElementById("ai-send-btn");
+    const message = input.value.trim();
+    if (!message) return;
+
+    btn.disabled = true;
+    try {
+        const { data } = await apiRequest("/api/ai/chat", "POST", {
+            event_id: currentOverviewEvent.event_id,
+            message,
+        });
+        if (!data.ok) {
+            showAlert(data.error, "error");
+            return;
+        }
+        input.value = "";
+        await loadAiHistory();
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function requestAiRecommendations(focus = "all") {
+    if (!currentOverviewEvent) return;
+    hideAlert();
+    const { data } = await apiRequest("/api/ai/recommendations", "POST", {
+        event_id: currentOverviewEvent.event_id,
+        focus,
+    });
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    await loadAiHistory();
+}
+
+async function handleClearAiHistory() {
+    if (!currentOverviewEvent) return;
+    if (!confirm("לנקות את היסטוריית הצ'אט של עוזר ה-AI עבור אירוע זה?")) return;
+    const { data } = await apiRequest("/api/ai/clear", "POST", {
+        event_id: currentOverviewEvent.event_id,
+    });
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message, "success");
+    await loadAiHistory();
 }
 
 async function handleSaveEvent(event) {
