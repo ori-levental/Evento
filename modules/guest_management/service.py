@@ -1,0 +1,175 @@
+"""
+Business logic for Guest Management & Public Guest RSVP Portal (Epics #1 & #21).
+Access control is injected via `access_checker` for Zero Backend Coupling.
+"""
+
+import secrets
+import uuid
+from datetime import datetime
+from typing import Any, Callable, Dict, List, Optional
+
+from .models import RSVP_STATUSES, Guest
+from .repository import GuestRepository
+from .validators import GuestValidationError, validate_guest_data, validate_rsvp_response
+
+AccessChecker = Callable[[str, str], Optional[str]]
+
+
+class GuestNotFoundError(Exception):
+    """Raised when a guest or RSVP token does not exist."""
+
+
+class GuestPermissionError(Exception):
+    """Raised when a user lacks permission to view or edit an event's guest list."""
+
+
+def _deny_all(event_id: str, user_id: str) -> Optional[str]:
+    return None
+
+
+class GuestManagementService:
+    def __init__(
+        self,
+        repository: Optional[GuestRepository] = None,
+        access_checker: Optional[AccessChecker] = None,
+    ) -> None:
+        self.repository = repository or GuestRepository()
+        self.access_checker = access_checker or _deny_all
+
+    def _require(self, event_id: str, user_id: str, need: str) -> None:
+        if not event_id or not str(event_id).strip():
+            raise GuestValidationError(["מזהה אירוע (event_id) הוא שדה חובה."])
+        if not user_id or not str(user_id).strip():
+            raise GuestPermissionError("יש להתחבר כדי לנהל מוזמנים.")
+        level = self.access_checker(event_id.strip(), user_id.strip().lower())
+        if level is None:
+            raise GuestPermissionError("אין לך הרשאה לגשת למוזמני אירוע זה.")
+        if need == "edit" and level != "edit":
+            raise GuestPermissionError("יש לך הרשאת צפייה בלבד – לא ניתן לערוך מוזמנים באירוע זה.")
+
+    def _get_checked(self, guest_id: str, user_id: str, need: str) -> Guest:
+        guest = self.repository.get_by_id(guest_id or "")
+        if guest is None:
+            raise GuestNotFoundError("המוזמן המבוקש לא נמצא.")
+        self._require(guest.event_id, user_id, need)
+        return guest
+
+    def add_guest(self, event_id: str, user_id: str, **fields: Any) -> Guest:
+        self._require(event_id, user_id, "edit")
+        name = str(fields.get("name") or "")
+        email = str(fields.get("email") or "")
+        phone = str(fields.get("phone") or "")
+        rsvp_status = str(fields.get("rsvp_status") or "pending").strip().lower()
+        dietary_notes = str(fields.get("dietary_notes") or "")
+        plus_ones = validate_guest_data(
+            name=name,
+            email=email,
+            phone=phone,
+            rsvp_status=rsvp_status,
+            plus_ones=fields.get("plus_ones", 0),
+            dietary_notes=dietary_notes,
+        )
+        now = datetime.utcnow()
+        guest = Guest(
+            guest_id=str(uuid.uuid4()),
+            event_id=event_id.strip(),
+            created_by=user_id.strip().lower(),
+            name=name.strip(),
+            email=email.strip().lower(),
+            phone=phone.strip(),
+            rsvp_status=rsvp_status,
+            plus_ones=plus_ones,
+            dietary_notes=dietary_notes.strip(),
+            rsvp_token=secrets.token_urlsafe(16),
+            created_at=now,
+            updated_at=now,
+        )
+        return self.repository.save_guest(guest)
+
+    def update_guest(self, guest_id: str, user_id: str, **changes: Any) -> Guest:
+        guest = self._get_checked(guest_id, user_id, "edit")
+        name = str(changes["name"]) if changes.get("name") is not None else guest.name
+        email = str(changes["email"]) if changes.get("email") is not None else guest.email
+        phone = str(changes["phone"]) if changes.get("phone") is not None else guest.phone
+        rsvp_status = (
+            str(changes["rsvp_status"]).strip().lower()
+            if changes.get("rsvp_status") is not None
+            else guest.rsvp_status
+        )
+        dietary_notes = (
+            str(changes["dietary_notes"])
+            if changes.get("dietary_notes") is not None
+            else guest.dietary_notes
+        )
+        plus_raw = changes["plus_ones"] if changes.get("plus_ones") is not None else guest.plus_ones
+        plus_ones = validate_guest_data(
+            name=name,
+            email=email,
+            phone=phone,
+            rsvp_status=rsvp_status,
+            plus_ones=plus_raw,
+            dietary_notes=dietary_notes,
+        )
+        guest.name = name.strip()
+        guest.email = email.strip().lower()
+        guest.phone = phone.strip()
+        guest.rsvp_status = rsvp_status
+        guest.plus_ones = plus_ones
+        guest.dietary_notes = dietary_notes.strip()
+        guest.updated_at = datetime.utcnow()
+        return self.repository.save_guest(guest)
+
+    def delete_guest(self, guest_id: str, user_id: str) -> bool:
+        self._get_checked(guest_id, user_id, "edit")
+        return self.repository.delete_guest(guest_id)
+
+    def list_guests(
+        self,
+        event_id: str,
+        user_id: str,
+        rsvp_status: Optional[str] = None,
+        search: Optional[str] = None,
+    ) -> List[Guest]:
+        self._require(event_id, user_id, "view")
+        if rsvp_status and rsvp_status not in RSVP_STATUSES:
+            raise GuestValidationError(["סטטוס הסינון אינו תקין."])
+        return self.repository.list_by_event(event_id.strip(), rsvp_status or None, search)
+
+    # ---------- Public Guest RSVP Portal (No login required — Epic #21) ----------
+    def get_public_rsvp(self, rsvp_token: str) -> Guest:
+        token = (rsvp_token or "").strip()
+        if not token:
+            raise GuestNotFoundError("קישור ההזמנה אינו תקין.")
+        guest = self.repository.get_by_token(token)
+        if guest is None:
+            raise GuestNotFoundError("קישור ההזמנה לא נמצא או פג תוקפו.")
+        return guest
+
+    def submit_public_rsvp(
+        self,
+        rsvp_token: str,
+        rsvp_status: str,
+        plus_ones: Any = 0,
+        dietary_notes: str = "",
+    ) -> Guest:
+        guest = self.get_public_rsvp(rsvp_token)
+        clean_status, parsed_plus, clean_notes = validate_rsvp_response(
+            rsvp_status=rsvp_status,
+            plus_ones=plus_ones,
+            dietary_notes=dietary_notes,
+        )
+        guest.rsvp_status = clean_status
+        guest.plus_ones = parsed_plus
+        guest.dietary_notes = clean_notes
+        guest.updated_at = datetime.utcnow()
+        return self.repository.save_guest(guest)
+
+    @staticmethod
+    def summary(guests: List[Guest]) -> Dict[str, Any]:
+        return {
+            "total_guests": len(guests),
+            "attending": sum(1 for g in guests if g.rsvp_status == "attending"),
+            "pending": sum(1 for g in guests if g.rsvp_status == "pending"),
+            "declined": sum(1 for g in guests if g.rsvp_status == "declined"),
+            "confirmed_headcount": sum(g.headcount for g in guests),
+        }
