@@ -35,6 +35,17 @@ The project is architected with **strict backend module isolation (Zero Backend 
    - API: `GET /api/ai/history?event_id=`, `POST /api/ai/chat`, `POST /api/ai/recommendations`, `POST /api/ai/clear`.
    - Dedicated SQLite database: `evento_ai.db` (`SQLiteAIRepository`).
 
+6. **`modules/guest_management/` – Guest Management & Public RSVP Portal (Epics #1 & #21)**
+   - Add, edit, delete, search, and filter event guests (`pending` / `attending` / `declined`, plus-ones, dietary notes) with live confirmed headcount summary.
+   - Public Guest RSVP Portal (`/?rsvp=<token>`) allowing guests to confirm or decline attendance without creating an account.
+   - API: `GET /api/guests?event_id=&status=&q=`, `POST /api/guests/create|update|delete`, `GET /api/rsvp?token=`, `POST /api/rsvp/respond`.
+   - Dedicated SQLite database: `evento_guests.db` (`SQLiteGuestRepository`).
+
+7. **`modules/task_management/` – Event Task Management (Epic #11)**
+   - Create, edit, filter, prioritize (`low` / `medium` / `high`), and complete event planning tasks (`todo` / `in_progress` / `done`) with live completion percentage.
+   - API: `GET /api/tasks?event_id=&status=`, `POST /api/tasks/create|update|delete`.
+   - Dedicated SQLite database: `evento_tasks.db` (`SQLiteTaskRepository`).
+
 ---
 
 ## Running the Unified Application
@@ -59,12 +70,26 @@ By default, verification codes and collaboration invitations are logged and disp
 
 ---
 
-## Running Unit & API Tests
+## Running Unit, API & Stage 5 E2E Tests
 
-All 15 automated unit and API tests in `tests/` use the `Israel Israeli` (`israel.israeli@example.com`) persona and run with zero external dependencies:
+All 47 automated unit and API tests in `tests/` run with zero external dependencies:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
+```
+
+### Running via Docker Compose
+
+```powershell
+# Start frontend (http://localhost:8080) + backend (http://localhost:8000)
+docker compose up --build
+
+# Run unit & API tests inside Docker
+docker compose --profile test run --build --rm tests
+
+# Run all 10 Playwright System / Integration E2E tests (Stage 5) inside Docker
+docker compose up --build -d
+docker compose --profile e2e run --build --rm e2e
 ```
 
 To run individual test suites directly:
