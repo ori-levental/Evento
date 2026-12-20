@@ -67,6 +67,9 @@ jobs:
       - name: Run tests inside the container
         run: docker compose --profile test run --build --rm tests
 
+      - name: Run 10 Playwright Stage 5 E2E tests inside Docker
+        run: docker compose --profile e2e run --build --rm e2e
+
       - name: Logs on failure
         if: failure()
         run: docker compose logs --no-color
