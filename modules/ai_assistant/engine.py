@@ -59,6 +59,9 @@ class GeminiRestClient:
     allowing the service to fall back seamlessly to ContextAwareRuleEngine.
     """
 
+    DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
+
     def __init__(
         self,
         api_key: Optional[str] = None,
@@ -67,9 +70,15 @@ class GeminiRestClient:
         http_post: Optional[Callable[[str, Dict[str, Any], Dict[str, str], float], Dict[str, Any]]] = None,
     ) -> None:
         self._explicit_api_key = api_key
-        self.model = model or os.environ.get("EVENTO_GEMINI_MODEL", "gemini-2.0-flash")
+        self._explicit_model = model
         self.timeout_seconds = timeout_seconds
         self._http_post = http_post or self._default_http_post
+
+    @property
+    def model(self) -> str:
+        if self._explicit_model and self._explicit_model.strip():
+            return self._explicit_model.strip()
+        return os.environ.get("EVENTO_GEMINI_MODEL", "").strip() or self.DEFAULT_MODEL
 
     @property
     def api_key(self) -> str:
@@ -97,6 +106,50 @@ class GeminiRestClient:
         with urllib_request.urlopen(req, timeout=timeout) as resp:
             return json.loads(resp.read().decode("utf-8"))
 
+    @staticmethod
+    def _build_valid_contents(history: List[ChatMessage], prompt: str) -> List[Dict[str, Any]]:
+        """
+        Builds Gemini `contents` ensuring:
+        1. Guardrail-blocked / injection turns are excluded.
+        2. History starts with a 'user' turn (never 'model').
+        3. Adjacent same-role turns are merged so Gemini never rejects with HTTP 400.
+        """
+        clean_history = [
+            msg for msg in history
+            if msg.source != "guardrail"
+            and not (msg.role == "user" and (is_prompt_injection(msg.content) or is_off_topic_request(msg.content)))
+        ]
+        turns: List[Dict[str, Any]] = []
+        for msg in clean_history[-6:]:
+            role = "user" if msg.role == "user" else "model"
+            if not turns and role == "model":
+                continue
+            if turns and turns[-1]["role"] == role:
+                turns[-1]["parts"][0]["text"] += "\n" + msg.content
+            else:
+                turns.append({"role": role, "parts": [{"text": msg.content}]})
+
+        if turns and turns[-1]["role"] == "user":
+            turns[-1]["parts"][0]["text"] += "\n" + prompt
+        else:
+            turns.append({"role": "user", "parts": [{"text": prompt}]})
+        return turns
+
+    def _call_model(
+        self,
+        model_name: str,
+        payload: Dict[str, Any],
+        headers: Dict[str, str],
+    ) -> Optional[str]:
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model_name}:generateContent"
+        data = self._http_post(url, payload, headers, self.timeout_seconds)
+        candidates = data.get("candidates") or []
+        if not candidates:
+            return None
+        parts = (candidates[0].get("content") or {}).get("parts") or []
+        text = "\n".join(str(p.get("text", "")).strip() for p in parts if p.get("text")).strip()
+        return text or None
+
     def __call__(
         self,
         prompt: str,
@@ -119,20 +172,7 @@ class GeminiRestClient:
             f"Live event context: {json.dumps(context.to_summary_dict(), ensure_ascii=False)}"
         )
 
-        # Exclude guardrail-blocked turns from LLM history so prompt-injection or
-        # off-topic text never pollutes subsequent Gemini requests.
-        clean_history = [
-            msg for msg in history
-            if msg.source != "guardrail"
-            and not (msg.role == "user" and (is_prompt_injection(msg.content) or is_off_topic_request(msg.content)))
-        ]
-        contents: List[Dict[str, Any]] = []
-        for msg in clean_history[-6:]:
-            role = "user" if msg.role == "user" else "model"
-            contents.append({"role": role, "parts": [{"text": msg.content}]})
-        contents.append({"role": "user", "parts": [{"text": prompt}]})
-
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        contents = self._build_valid_contents(history, prompt)
         headers = {
             "Content-Type": "application/json",
             "x-goog-api-key": key,
@@ -142,16 +182,29 @@ class GeminiRestClient:
             "contents": contents,
             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 600},
         }
-        try:
-            data = self._http_post(url, payload, headers, self.timeout_seconds)
-            candidates = data.get("candidates") or []
-            if not candidates:
+
+        models_to_try = [self.model]
+        for fallback in self.FALLBACK_MODELS:
+            if fallback not in models_to_try:
+                models_to_try.append(fallback)
+
+        for model_name in models_to_try:
+            try:
+                return self._call_model(model_name, payload, headers)
+            except urllib_error.HTTPError as exc:
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", errors="ignore")[:300]
+                except Exception:
+                    pass
+                print(f"[GEMINI ERROR] HTTP {exc.code} (model={model_name}): {detail}")
+                if exc.code == 404 and model_name != models_to_try[-1]:
+                    continue
                 return None
-            parts = (candidates[0].get("content") or {}).get("parts") or []
-            text = "\n".join(str(p.get("text", "")).strip() for p in parts if p.get("text")).strip()
-            return text or None
-        except (urllib_error.URLError, TimeoutError, ValueError, KeyError, OSError):
-            return None
+            except (urllib_error.URLError, TimeoutError, ValueError, KeyError, OSError) as exc:
+                print(f"[GEMINI ERROR] (model={model_name}): {exc}")
+                return None
+        return None
 
 
 class ContextAwareRuleEngine:
