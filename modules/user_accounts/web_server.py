@@ -77,7 +77,10 @@ def load_dotenv_if_present() -> None:
             if not line or line.startswith("#") or "=" not in line:
                 continue
             key, val = line.split("=", 1)
-            os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+            k = key.strip()
+            v = val.strip().strip('"').strip("'")
+            if v and not os.environ.get(k, "").strip():
+                os.environ[k] = v
 
 
 def send_real_smtp_email_if_configured(to_email: str, subject: str, body: str) -> bool:
@@ -286,6 +289,7 @@ def handle_api_request(
 
     # Delegate /api/ai/* to Module 5 (Context-Aware AI Planning Assistant) – requires a logged-in user
     if path.startswith("/api/ai"):
+        load_dotenv_if_present()
         user_email = ""
         if token:
             try:
