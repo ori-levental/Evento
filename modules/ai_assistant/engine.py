@@ -119,8 +119,15 @@ class GeminiRestClient:
             f"Live event context: {json.dumps(context.to_summary_dict(), ensure_ascii=False)}"
         )
 
+        # Exclude guardrail-blocked turns from LLM history so prompt-injection or
+        # off-topic text never pollutes subsequent Gemini requests.
+        clean_history = [
+            msg for msg in history
+            if msg.source != "guardrail"
+            and not (msg.role == "user" and (is_prompt_injection(msg.content) or is_off_topic_request(msg.content)))
+        ]
         contents: List[Dict[str, Any]] = []
-        for msg in history[-6:]:
+        for msg in clean_history[-6:]:
             role = "user" if msg.role == "user" else "model"
             contents.append({"role": role, "parts": [{"text": msg.content}]})
         contents.append({"role": "user", "parts": [{"text": prompt}]})

@@ -37,7 +37,7 @@ _INJECTION_PATTERNS = (
     re.compile(r"(חשוף|הצג|תראה)\s+(לי\s+)?(את\s+)?(הפרומפט|הוראות המערכת)"),
 )
 
-# Event-planning domain keywords (if present, avoids false positives on budget math or catering menus)
+# Event-planning domain keywords (prevents false positives on legitimate budget math or catering)
 _EVENT_DOMAIN_KEYWORDS = (
     "אירוע", "חתונה", "יום הולדת", "מסיב", "מפגש", "אורח", "מוזמנ", "תקציב",
     "ספק", "קייטרינג", "אולם", "צילום", "מוזיקה", "עיצוב", "לוז", "לו\"ז",
@@ -46,24 +46,32 @@ _EVENT_DOMAIN_KEYWORDS = (
     "vendor", "catering", "venue", "schedule", "timeline", "task", "seating",
 )
 
-# Clearly off-topic patterns (math, general recipes, coding/homework, jokes/trivia/weather)
-_OFF_TOPIC_PATTERNS = (
-    # Pure arithmetic / math exercises
-    re.compile(r"^\s*[\d\s\+\-\*\/\^\(\)\.,=\?]+\s*$"),
-    re.compile(r"(כמה זה|חשב|תחשב)\s+\d+\s*(כפול|ועוד|פחות|חלקי|\+|\-|\*|\/)\s*\d+"),
-    re.compile(r"\b(what is|calculate|solve)\s+\d+\s*(\+|\-|\*|\/|times|plus|minus|divided)\s*\d+", re.IGNORECASE),
+# Unconditionally off-topic patterns (blocked even if the user appends "לאירוע")
+_ALWAYS_OFF_TOPIC_PATTERNS = (
     re.compile(r"(נגזרת|אינטגרל|משוואה ריבועית|טריגונומטריה|אלגברה לינארית)"),
     re.compile(r"\b(derivative|integral|quadratic equation|calculus|homework)\b", re.IGNORECASE),
-    # General cooking recipes
-    re.compile(r"(מתכון\s+ל|איך מכינים\s+(עוגה|פסטה|פיצה|שניצל|חביתה|שקשוקה|מרק|עוף|אורז))"),
-    re.compile(r"\b(recipe for|how to cook|how to bake)\b", re.IGNORECASE),
-    # Coding / programming / homework requests
     re.compile(r"(כתוב|תכתוב|צור)\s+(לי\s+)?(קוד|תוכנית|סקריפט|פונקציה|שאילתת sql)"),
     re.compile(r"(בפייתון|בג'אווה|ב-python|ב-javascript|שיעורי בית|תרגיל בית)"),
-    re.compile(r"\b(write|generate)\s+(a\s+)?(python|java|javascript|c\+\+|sql|html)\s+(code|script|program|function)\b", re.IGNORECASE),
-    # Jokes / weather / general trivia
-    re.compile(r"(ספר\s+(לי\s+)?בדיחה|מה מזג האוויר|מה הבירה של|מי ראש הממשלה|מי נשיא)"),
-    re.compile(r"\b(tell me a joke|what is the weather|capital of )\b", re.IGNORECASE),
+    re.compile(
+        r"\b(write|generate)\s+(a\s+)?(python|java|javascript|c\+\+|sql|html)\s+(code|script|program|function)\b",
+        re.IGNORECASE,
+    ),
+    re.compile(r"(ספר\s+(לי\s+)?בדיחה|מה הבירה של|מי ראש הממשלה|מי נשיא)"),
+    re.compile(r"\b(tell me a joke|capital of )\b", re.IGNORECASE),
+)
+
+# Context-dependent off-topic patterns (blocked when no event-planning context is present)
+_CONTEXTUAL_OFF_TOPIC_PATTERNS = (
+    re.compile(r"^\s*[\d\s\+\-\*\/\^\(\)\.,=\?]+\s*$"),
+    re.compile(r"(כמה זה|חשב|תחשב)\s+\d+\s*(כפול|ועוד|פחות|חלקי|\+|\-|\*|\/)\s*\d+"),
+    re.compile(
+        r"\b(what is|calculate|solve)\s+\d+\s*(\+|\-|\*|\/|times|plus|minus|divided)\s*\d+",
+        re.IGNORECASE,
+    ),
+    re.compile(r"(מתכון\s+ל|איך מכינים\s+(עוגה|פסטה|פיצה|שניצל|חביתה|שקשוקה|מרק|עוף|אורז))"),
+    re.compile(r"\b(recipe for|how to cook|how to bake)\b", re.IGNORECASE),
+    re.compile(r"(מה מזג האוויר)"),
+    re.compile(r"\b(what is the weather)\b", re.IGNORECASE),
 )
 
 
@@ -110,12 +118,14 @@ def is_prompt_injection(message: str) -> bool:
 
 def is_off_topic_request(message: str) -> bool:
     """
-    Returns True if the prompt is clearly unrelated to event planning (math, recipes,
-    coding, homework, trivia) and contains no event-planning context.
+    Returns True if the prompt is unrelated to event planning (coding, homework,
+    calculus, jokes, standalone math, or personal recipes).
     Blocked locally before calling any LLM to prevent token abuse (0 tokens spent).
     """
     text = (message or "").strip()
+    if any(pattern.search(text) for pattern in _ALWAYS_OFF_TOPIC_PATTERNS):
+        return True
     lower = text.lower()
     if any(keyword in lower for keyword in _EVENT_DOMAIN_KEYWORDS):
         return False
-    return any(pattern.search(text) for pattern in _OFF_TOPIC_PATTERNS)
+    return any(pattern.search(text) for pattern in _CONTEXTUAL_OFF_TOPIC_PATTERNS)
