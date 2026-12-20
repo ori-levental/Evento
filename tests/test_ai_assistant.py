@@ -117,16 +117,18 @@ class TestAIAssistantModule(unittest.TestCase):
 
     def test_gemini_client_success_and_graceful_fallback(self) -> None:
         ctx = EventPlanningContext.from_dict("ev-1", _sample_context())
+        captured_headers = {}
 
-        ok_client = GeminiRestClient(
-            api_key="test-key-not-real",
-            http_post=lambda url, payload, timeout: {
-                "candidates": [{"content": {"parts": [{"text": "תשובת Gemini מותאמת אישית"}]}}]
-            },
-        )
+        def _ok_post(url, payload, headers, timeout):
+            captured_headers.update(headers)
+            self.assertNotIn("key=", url)
+            return {"candidates": [{"content": {"parts": [{"text": "תשובת Gemini מותאמת אישית"}]}}]}
+
+        ok_client = GeminiRestClient(api_key="test-key-not-real", http_post=_ok_post)
         self.assertEqual(ok_client("תן טיפ", ctx, []), "תשובת Gemini מותאמת אישית")
+        self.assertEqual(captured_headers.get("x-goog-api-key"), "test-key-not-real")
 
-        def _failing_post(url, payload, timeout):
+        def _failing_post(url, payload, headers, timeout):
             raise urllib_error.URLError("offline")
 
         failing_client = GeminiRestClient(api_key="test-key-not-real", http_post=_failing_post)
@@ -135,7 +137,7 @@ class TestAIAssistantModule(unittest.TestCase):
         empty_key_client = GeminiRestClient(api_key="")
         self.assertIsNone(empty_key_client("תן טיפ", ctx, []))
 
-    def test_sqlite_repository_persists_and_clears(self) -> None:
+    def test_sqlite_repository_persists_limits_and_clears(self) -> None:
         with tempfile.TemporaryDirectory() as tmpdir:
             db_path = os.path.join(tmpdir, "test_ai.db")
             sql_repo = SQLiteAIRepository(db_path)
@@ -146,12 +148,18 @@ class TestAIAssistantModule(unittest.TestCase):
                 llm_client=lambda prompt, ctx, hist: None,
             )
             _, ai_msg, _ = svc.send_message("ev-1", "owner@example.com", "מה דחוף ללוח הזמנים?")
+            svc.send_message("ev-1", "owner@example.com", "תן לי גם ניתוח תקציב")
             self.assertIn("דחיפות גבוהה", ai_msg.content)
 
             reopened = SQLiteAIRepository(db_path)
             loaded = reopened.list_by_event("ev-1")
-            self.assertEqual(len(loaded), 2)
-            self.assertEqual(reopened.clear_by_event("ev-1"), 2)
+            self.assertEqual(len(loaded), 4)
+            self.assertEqual([m.role for m in loaded], ["user", "assistant", "user", "assistant"])
+            # SQLite LIMIT pushdown returns the newest 2 messages in chronological order
+            limited = reopened.list_by_event("ev-1", limit=2)
+            self.assertEqual(len(limited), 2)
+            self.assertEqual([m.role for m in limited], ["user", "assistant"])
+            self.assertEqual(reopened.clear_by_event("ev-1"), 4)
             self.assertEqual(len(reopened.list_by_event("ev-1")), 0)
 
 

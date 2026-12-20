@@ -724,19 +724,22 @@ async function deleteVendor(vendorId) {
    AI PLANNING ASSISTANT (MODULE 5 - EPICS #31 & #116, US #438)
    ========================================================== */
 
+let cachedAiMessages = [];
+
 function scrollToAiSection() {
     const el = document.getElementById("ai-assistant-section");
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
 function renderAiMessages(messages) {
+    cachedAiMessages = Array.isArray(messages) ? messages : [];
     const box = document.getElementById("ai-chat-messages");
     if (!box) return;
-    if (!messages || messages.length === 0) {
+    if (cachedAiMessages.length === 0) {
         box.innerHTML = `<div class="empty-state">עדיין אין הודעות בצ'אט. לחץ על אחד מכפתורי ההמלצות המהירות למעלה או כתוב שאלה על האירוע.</div>`;
         return;
     }
-    box.innerHTML = messages.map((m) => {
+    box.innerHTML = cachedAiMessages.map((m) => {
         const isUser = m.role === "user";
         const sourceBadge = isUser
             ? "אתה"
@@ -757,6 +760,7 @@ async function loadAiHistory() {
         "GET"
     );
     if (!data.ok) {
+        cachedAiMessages = [];
         const box = document.getElementById("ai-chat-messages");
         if (box) box.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
         return;
@@ -783,7 +787,7 @@ async function handleSendAiMessage(event) {
             return;
         }
         input.value = "";
-        await loadAiHistory();
+        renderAiMessages([...cachedAiMessages, data.user_message, data.assistant_message]);
     } finally {
         btn.disabled = false;
     }
@@ -800,7 +804,7 @@ async function requestAiRecommendations(focus = "all") {
         showAlert(data.error, "error");
         return;
     }
-    await loadAiHistory();
+    renderAiMessages([...cachedAiMessages, data.assistant_message]);
 }
 
 async function handleClearAiHistory() {
@@ -814,7 +818,7 @@ async function handleClearAiHistory() {
         return;
     }
     showAlert(data.message, "success");
-    await loadAiHistory();
+    renderAiMessages([]);
 }
 
 async function handleSaveEvent(event) {

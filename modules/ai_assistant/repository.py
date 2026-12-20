@@ -95,16 +95,32 @@ class SQLiteAIRepository(AIRepository):
 
     def list_by_event(self, event_id: str, limit: int = 50) -> List[ChatMessage]:
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT * FROM ai_messages
-                WHERE event_id = ?
-                ORDER BY created_at ASC
-                """,
-                (event_id,),
-            ).fetchall()
-        messages = [self._row_to_message(r) for r in rows]
-        return messages[-limit:] if limit > 0 else messages
+            if limit > 0:
+                rows = conn.execute(
+                    """
+                    SELECT message_id, event_id, user_id, role, content, source, created_at
+                    FROM (
+                        SELECT rowid AS _rid, message_id, event_id, user_id, role, content, source, created_at
+                        FROM ai_messages
+                        WHERE event_id = ?
+                        ORDER BY created_at DESC, rowid DESC
+                        LIMIT ?
+                    )
+                    ORDER BY created_at ASC, _rid ASC
+                    """,
+                    (event_id, limit),
+                ).fetchall()
+            else:
+                rows = conn.execute(
+                    """
+                    SELECT message_id, event_id, user_id, role, content, source, created_at
+                    FROM ai_messages
+                    WHERE event_id = ?
+                    ORDER BY created_at ASC, rowid ASC
+                    """,
+                    (event_id,),
+                ).fetchall()
+        return [self._row_to_message(r) for r in rows]
 
     def clear_by_event(self, event_id: str) -> int:
         with self._connect() as conn:
