@@ -64,7 +64,7 @@ class GeminiRestClient:
         api_key: Optional[str] = None,
         model: Optional[str] = None,
         timeout_seconds: float = 12.0,
-        http_post: Optional[Callable[[str, Dict[str, Any], float], Dict[str, Any]]] = None,
+        http_post: Optional[Callable[[str, Dict[str, Any], Dict[str, str], float], Dict[str, Any]]] = None,
     ) -> None:
         self._explicit_api_key = api_key
         self.model = model or os.environ.get("EVENTO_GEMINI_MODEL", "gemini-2.0-flash")
@@ -81,12 +81,17 @@ class GeminiRestClient:
         )
 
     @staticmethod
-    def _default_http_post(url: str, payload: Dict[str, Any], timeout: float) -> Dict[str, Any]:
+    def _default_http_post(
+        url: str,
+        payload: Dict[str, Any],
+        headers: Dict[str, str],
+        timeout: float,
+    ) -> Dict[str, Any]:
         body = json.dumps(payload).encode("utf-8")
         req = urllib_request.Request(
             url,
             data=body,
-            headers={"Content-Type": "application/json"},
+            headers=headers,
             method="POST",
         )
         with urllib_request.urlopen(req, timeout=timeout) as resp:
@@ -115,17 +120,18 @@ class GeminiRestClient:
             contents.append({"role": role, "parts": [{"text": msg.content}]})
         contents.append({"role": "user", "parts": [{"text": prompt}]})
 
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{self.model}:generateContent?key={key}"
-        )
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
+        }
         payload = {
             "system_instruction": {"parts": [{"text": system_text}]},
             "contents": contents,
             "generationConfig": {"temperature": 0.4, "maxOutputTokens": 600},
         }
         try:
-            data = self._http_post(url, payload, self.timeout_seconds)
+            data = self._http_post(url, payload, headers, self.timeout_seconds)
             candidates = data.get("candidates") or []
             if not candidates:
                 return None
