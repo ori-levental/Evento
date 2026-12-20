@@ -14,7 +14,7 @@ def run() -> None:
         page.wait_for_selector("#profile-view:not(.hidden)", timeout=10000)
         page.fill("#profile-first-name", "David")
         page.fill("#profile-last-name", "Cohen")
-        page.click("#update-name-form button[type='submit']")
+        page.click("#name-update-form button[type='submit']")
         page.wait_for_selector("#alert-box.success", timeout=10000)
         assert "David Cohen" in page.locator("#nav-user-name").inner_text()
         browser.close()
