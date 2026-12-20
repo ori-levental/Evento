@@ -3,14 +3,16 @@ Lightweight Supabase PostgREST HTTPS client using Python's standard library only
 Zero external pip dependencies; supports full CRUD and upsert over HTTPS.
 """
 
+import http.client
 import json
 import os
+import threading
 from typing import Any, Callable, Dict, List, Optional, Tuple
-from urllib import error as urllib_error
 from urllib import parse as urllib_parse
-from urllib import request as urllib_request
 
 HttpTransport = Callable[[str, str, Dict[str, str], Optional[bytes], float], Tuple[int, bytes]]
+
+_THREAD_LOCAL = threading.local()
 
 
 class SupabaseError(Exception):
@@ -68,22 +70,79 @@ class SupabaseRestClient:
         return key
 
     @staticmethod
+    def _get_pooled_connection(scheme: str, host: str, port: Optional[int], timeout: float) -> http.client.HTTPConnection:
+        pool: Dict[Tuple[str, str, Optional[int]], http.client.HTTPConnection] = getattr(_THREAD_LOCAL, "conns", None)
+        if pool is None:
+            pool = {}
+            _THREAD_LOCAL.conns = pool
+        key = (scheme, host, port)
+        conn = pool.get(key)
+        if conn is None:
+            conn = (
+                http.client.HTTPSConnection(host, port=port, timeout=timeout)
+                if scheme == "https"
+                else http.client.HTTPConnection(host, port=port, timeout=timeout)
+            )
+            pool[key] = conn
+        return conn
+
+    @staticmethod
+    def _drop_pooled_connection(scheme: str, host: str, port: Optional[int]) -> None:
+        pool = getattr(_THREAD_LOCAL, "conns", None)
+        if not pool:
+            return
+        conn = pool.pop((scheme, host, port), None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    @classmethod
     def _default_transport(
+        cls,
         method: str,
         url: str,
         headers: Dict[str, str],
         body: Optional[bytes],
         timeout: float,
     ) -> Tuple[int, bytes]:
-        req = urllib_request.Request(url, data=body, headers=headers, method=method)
-        try:
-            with urllib_request.urlopen(req, timeout=timeout) as resp:
-                return resp.status, resp.read()
-        except urllib_error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="ignore")[:300]
-            raise SupabaseError(f"Supabase HTTP {exc.code}: {detail}") from exc
-        except (urllib_error.URLError, TimeoutError, OSError) as exc:
-            raise SupabaseError(f"Supabase connection error: {exc}") from exc
+        parsed = urllib_parse.urlparse(url)
+        scheme = (parsed.scheme or "https").lower()
+        host = parsed.hostname or ""
+        port = parsed.port
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
+
+        req_headers = dict(headers)
+        req_headers.setdefault("Connection", "keep-alive")
+
+        last_err: Optional[Exception] = None
+        for attempt in range(2):
+            conn = cls._get_pooled_connection(scheme, host, port, timeout)
+            try:
+                conn.request(method, path, body=body, headers=req_headers)
+                resp = conn.getresponse()
+                raw = resp.read()
+                status = resp.status
+                if status >= 400:
+                    detail = raw.decode("utf-8", errors="ignore")[:300]
+                    raise SupabaseError(f"Supabase HTTP {status}: {detail}")
+                return status, raw
+            except SupabaseError:
+                raise
+            except (
+                http.client.HTTPException,
+                ConnectionError,
+                TimeoutError,
+                OSError,
+            ) as exc:
+                cls._drop_pooled_connection(scheme, host, port)
+                last_err = exc
+                if attempt == 0:
+                    continue
+        raise SupabaseError(f"Supabase connection error: {last_err}") from last_err
 
     def _headers(self, extra: Optional[Dict[str, str]] = None) -> Dict[str, str]:
         key = self.api_key
