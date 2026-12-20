@@ -8,6 +8,7 @@ let cachedOrganizerEvents = [];
 const ALL_VIEWS = [
     "auth-view",
     "forgot-view",
+    "rsvp-view",
     "events-dashboard-view",
     "event-form-view",
     "event-overview-view",
@@ -559,8 +560,18 @@ async function openOverview(eventId) {
 
     showOnlyView("event-overview-view");
     closeVendorForm();
+    closeGuestForm();
+    closeTaskForm();
     document.getElementById("vendor-filter").value = "";
+    const guestFilter = document.getElementById("guest-filter");
+    if (guestFilter) guestFilter.value = "";
+    const guestSearch = document.getElementById("guest-search");
+    if (guestSearch) guestSearch.value = "";
+    const taskFilter = document.getElementById("task-filter");
+    if (taskFilter) taskFilter.value = "";
     await loadVendors();
+    await loadGuests();
+    await loadTasks();
     await loadAiHistory();
 }
 
@@ -726,9 +737,302 @@ async function deleteVendor(vendorId) {
 
 let cachedAiMessages = [];
 
-function scrollToAiSection() {
-    const el = document.getElementById("ai-assistant-section");
+function scrollToSection(sectionId) {
+    const el = document.getElementById(sectionId);
     if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function scrollToAiSection() {
+    scrollToSection("ai-assistant-section");
+}
+
+/* ==========================================================
+   GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6 - EPICS #1 & #21)
+   ========================================================== */
+
+const RSVP_LABELS = {
+    pending: "ממתין",
+    attending: "מגיע",
+    declined: "לא מגיע",
+};
+let cachedGuests = [];
+
+async function loadGuests() {
+    if (!currentOverviewEvent) return;
+    const container = document.getElementById("guests-list");
+    if (!container) return;
+    const status = document.getElementById("guest-filter").value;
+    const search = document.getElementById("guest-search").value.trim();
+    let url = `/api/guests?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
+    if (status) url += `&status=${encodeURIComponent(status)}`;
+    if (search) url += `&q=${encodeURIComponent(search)}`;
+
+    const { data } = await apiRequest(url, "GET");
+    if (!data.ok) {
+        container.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
+        return;
+    }
+    cachedGuests = data.guests || [];
+    const s = data.summary;
+    document.getElementById("gs-total").textContent = s.total_guests;
+    document.getElementById("gs-attending").textContent = s.attending;
+    document.getElementById("gs-pending").textContent = s.pending;
+    document.getElementById("gs-headcount").textContent = s.confirmed_headcount;
+
+    if (cachedGuests.length === 0) {
+        container.innerHTML = `<div class="empty-state">אין מוזמנים להצגה. לחץ על "+ הוסף מוזמן" כדי להתחיל.</div>`;
+        return;
+    }
+    container.innerHTML = cachedGuests.map((g) => {
+        const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
+        return `
+        <div class="vendor-row">
+            <div class="vendor-main">
+                <span class="role-pill">${escapeHtml(RSVP_LABELS[g.rsvp_status] || g.rsvp_status)}</span>
+                <strong>${escapeHtml(g.name)}</strong>
+                <span class="muted-text">${contact}</span>
+                ${g.dietary_notes ? `<span class="muted-text vendor-notes">🍽️ ${escapeHtml(g.dietary_notes)}</span>` : ""}
+            </div>
+            <div class="vendor-money">
+                <span>מלווים: <strong>+${g.plus_ones}</strong></span>
+                <select class="status-select" onchange="updateGuestStatus('${g.guest_id}', this.value)" aria-label="סטטוס RSVP">
+                    ${Object.entries(RSVP_LABELS).map(([k, label]) => `<option value="${k}" ${k === g.rsvp_status ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+            </div>
+            <div class="vendor-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
+                <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>
+            </div>
+        </div>`;
+    }).join("");
+}
+
+function openGuestForm(guestId = "") {
+    const form = document.getElementById("guest-form");
+    if (!form) return;
+    const g = cachedGuests.find((x) => x.guest_id === guestId);
+    document.getElementById("guest-id").value = g ? g.guest_id : "";
+    document.getElementById("guest-name").value = g ? g.name : "";
+    document.getElementById("guest-email").value = g ? g.email : "";
+    document.getElementById("guest-phone").value = g ? g.phone : "";
+    document.getElementById("guest-status").value = g ? g.rsvp_status : "pending";
+    document.getElementById("guest-plus-ones").value = g ? g.plus_ones : 0;
+    document.getElementById("guest-dietary").value = g ? g.dietary_notes : "";
+    document.getElementById("guest-save-btn").textContent = g ? "עדכן מוזמן" : "שמור מוזמן";
+    form.classList.remove("hidden");
+    document.getElementById("guest-name").focus();
+}
+
+function closeGuestForm() {
+    const form = document.getElementById("guest-form");
+    if (!form) return;
+    form.classList.add("hidden");
+    form.reset();
+    document.getElementById("guest-id").value = "";
+}
+
+async function handleSaveGuest(event) {
+    event.preventDefault();
+    hideAlert();
+    const guestId = document.getElementById("guest-id").value;
+    const payload = {
+        name: document.getElementById("guest-name").value,
+        email: document.getElementById("guest-email").value,
+        phone: document.getElementById("guest-phone").value,
+        rsvp_status: document.getElementById("guest-status").value,
+        plus_ones: parseInt(document.getElementById("guest-plus-ones").value || "0", 10),
+        dietary_notes: document.getElementById("guest-dietary").value,
+    };
+    let endpoint = "/api/guests/create";
+    if (guestId) {
+        endpoint = "/api/guests/update";
+        payload.guest_id = guestId;
+    } else {
+        payload.event_id = currentOverviewEvent.event_id;
+    }
+    const { data } = await apiRequest(endpoint, "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message, "success");
+    closeGuestForm();
+    await loadGuests();
+}
+
+async function updateGuestStatus(guestId, rsvpStatus) {
+    const { data } = await apiRequest("/api/guests/update", "POST", { guest_id: guestId, rsvp_status: rsvpStatus });
+    if (!data.ok) showAlert(data.error, "error");
+    await loadGuests();
+}
+
+async function deleteGuest(guestId) {
+    const g = cachedGuests.find((x) => x.guest_id === guestId);
+    if (!confirm(`להסיר את המוזמן "${g ? g.name : ""}"?`)) return;
+    const { data } = await apiRequest("/api/guests/delete", "POST", { guest_id: guestId });
+    showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
+    await loadGuests();
+}
+
+function copyRsvpLink(token) {
+    const url = `${window.location.origin}/?rsvp=${encodeURIComponent(token)}`;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => {});
+    }
+    showAlert(`קישור RSVP אישי הועתק: ${url}`, "success");
+}
+
+async function openPublicRsvpPortal(token) {
+    setNavbarVisible(false);
+    showOnlyView("rsvp-view");
+    const { data } = await apiRequest(`/api/rsvp?token=${encodeURIComponent(token)}`, "GET");
+    if (!data.ok || !data.guest) {
+        document.getElementById("rsvp-event-info").textContent = data.error || "קישור ההזמנה אינו תקין.";
+        document.getElementById("rsvp-public-form").classList.add("hidden");
+        return;
+    }
+    const ev = data.event || {};
+    document.getElementById("rsvp-event-info").textContent = ev.name
+        ? `הוזמנת לאירוע "${ev.name}" בתאריך ${ev.event_date || ""}.`
+        : "אנא אשר/י את הגעתך לאירוע.";
+    document.getElementById("rsvp-guest-name").textContent = data.guest.name;
+    document.getElementById("rsvp-token-input").value = token;
+    document.getElementById("rsvp-public-status").value =
+        data.guest.rsvp_status === "declined" ? "declined" : "attending";
+    document.getElementById("rsvp-public-plus").value = data.guest.plus_ones || 0;
+    document.getElementById("rsvp-public-dietary").value = data.guest.dietary_notes || "";
+    document.getElementById("rsvp-public-form").classList.remove("hidden");
+}
+
+async function handleSubmitPublicRsvp(event) {
+    event.preventDefault();
+    hideAlert();
+    const payload = {
+        token: document.getElementById("rsvp-token-input").value,
+        rsvp_status: document.getElementById("rsvp-public-status").value,
+        plus_ones: parseInt(document.getElementById("rsvp-public-plus").value || "0", 10),
+        dietary_notes: document.getElementById("rsvp-public-dietary").value,
+    };
+    const { data } = await apiRequest("/api/rsvp/respond", "POST", payload);
+    showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
+}
+
+/* ==========================================================
+   EVENT TASK MANAGEMENT (MODULE 7 - EPIC #11)
+   ========================================================== */
+
+const TASK_STATUS_LABELS = { todo: "לביצוע", in_progress: "בתהליך", done: "הושלם" };
+const TASK_PRIORITY_LABELS = { low: "נמוכה", medium: "בינונית", high: "גבוהה" };
+let cachedTasks = [];
+
+async function loadTasks() {
+    if (!currentOverviewEvent) return;
+    const container = document.getElementById("tasks-list");
+    if (!container) return;
+    const status = document.getElementById("task-filter").value;
+    let url = `/api/tasks?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
+    if (status) url += `&status=${encodeURIComponent(status)}`;
+
+    const { data } = await apiRequest(url, "GET");
+    if (!data.ok) {
+        container.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
+        return;
+    }
+    cachedTasks = data.tasks || [];
+    const s = data.summary;
+    document.getElementById("ts-total").textContent = s.total_tasks;
+    document.getElementById("ts-todo").textContent = s.todo + s.in_progress;
+    document.getElementById("ts-done").textContent = s.done;
+    document.getElementById("ts-pct").textContent = `${s.completion_pct}%`;
+
+    if (cachedTasks.length === 0) {
+        container.innerHTML = `<div class="empty-state">אין משימות לאירוע זה. לחץ על "+ הוסף משימה" כדי להתחיל.</div>`;
+        return;
+    }
+    container.innerHTML = cachedTasks.map((t) => `
+        <div class="vendor-row">
+            <div class="vendor-main">
+                <span class="role-pill">${escapeHtml(TASK_PRIORITY_LABELS[t.priority] || t.priority)}</span>
+                <strong>${escapeHtml(t.title)}</strong>
+                ${t.due_date ? `<span class="muted-text">יעד: ${escapeHtml(t.due_date)}</span>` : ""}
+                ${t.notes ? `<span class="muted-text vendor-notes">${escapeHtml(t.notes)}</span>` : ""}
+            </div>
+            <div class="vendor-money">
+                <select class="status-select" onchange="updateTaskStatus('${t.task_id}', this.value)" aria-label="סטטוס משימה">
+                    ${Object.entries(TASK_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === t.status ? "selected" : ""}>${label}</option>`).join("")}
+                </select>
+            </div>
+            <div class="vendor-actions">
+                <button type="button" class="btn btn-outline btn-sm" onclick="openTaskForm('${t.task_id}')">ערוך</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteTask('${t.task_id}')">מחק</button>
+            </div>
+        </div>`).join("");
+}
+
+function openTaskForm(taskId = "") {
+    const form = document.getElementById("task-form");
+    if (!form) return;
+    const t = cachedTasks.find((x) => x.task_id === taskId);
+    document.getElementById("task-id").value = t ? t.task_id : "";
+    document.getElementById("task-title").value = t ? t.title : "";
+    document.getElementById("task-due-date").value = t ? t.due_date : "";
+    document.getElementById("task-priority").value = t ? t.priority : "medium";
+    document.getElementById("task-status").value = t ? t.status : "todo";
+    document.getElementById("task-notes").value = t ? t.notes : "";
+    document.getElementById("task-save-btn").textContent = t ? "עדכן משימה" : "שמור משימה";
+    form.classList.remove("hidden");
+    document.getElementById("task-title").focus();
+}
+
+function closeTaskForm() {
+    const form = document.getElementById("task-form");
+    if (!form) return;
+    form.classList.add("hidden");
+    form.reset();
+    document.getElementById("task-id").value = "";
+}
+
+async function handleSaveTask(event) {
+    event.preventDefault();
+    hideAlert();
+    const taskId = document.getElementById("task-id").value;
+    const payload = {
+        title: document.getElementById("task-title").value,
+        due_date: document.getElementById("task-due-date").value,
+        priority: document.getElementById("task-priority").value,
+        status: document.getElementById("task-status").value,
+        notes: document.getElementById("task-notes").value,
+    };
+    let endpoint = "/api/tasks/create";
+    if (taskId) {
+        endpoint = "/api/tasks/update";
+        payload.task_id = taskId;
+    } else {
+        payload.event_id = currentOverviewEvent.event_id;
+    }
+    const { data } = await apiRequest(endpoint, "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error, "error");
+        return;
+    }
+    showAlert(data.message, "success");
+    closeTaskForm();
+    await loadTasks();
+}
+
+async function updateTaskStatus(taskId, status) {
+    const { data } = await apiRequest("/api/tasks/update", "POST", { task_id: taskId, status });
+    if (!data.ok) showAlert(data.error, "error");
+    await loadTasks();
+}
+
+async function deleteTask(taskId) {
+    const t = cachedTasks.find((x) => x.task_id === taskId);
+    if (!confirm(`למחוק את המשימה "${t ? t.title : ""}"?`)) return;
+    const { data } = await apiRequest("/api/tasks/delete", "POST", { task_id: taskId });
+    showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
+    await loadTasks();
 }
 
 function renderAiMessages(messages) {
@@ -1055,6 +1359,12 @@ async function refreshDevEmails() {
 }
 
 async function restoreSessionOnLoad() {
+    const params = new URLSearchParams(window.location.search);
+    const rsvpToken = params.get("rsvp");
+    if (rsvpToken) {
+        await openPublicRsvpPortal(rsvpToken);
+        return;
+    }
     await refreshDevEmails();
     if (!sessionToken) return;
     const { data } = await apiRequest("/api/auth/me", "GET");
