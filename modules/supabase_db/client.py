@@ -100,7 +100,13 @@ class SupabaseRestClient:
         return headers
 
     def _build_url(self, table: str, params: Optional[Dict[str, str]] = None) -> str:
-        url = f"{self.base_url}/rest/v1/{table}"
+        raw_base = self.base_url.rstrip("/")
+        parsed = urllib_parse.urlparse(raw_base)
+        if parsed.scheme and parsed.netloc:
+            origin = f"{parsed.scheme}://{parsed.netloc}"
+        else:
+            origin = raw_base
+        url = f"{origin}/rest/v1/{table}"
         if params:
             url += "?" + urllib_parse.urlencode(params, safe=".,()*:")
         return url

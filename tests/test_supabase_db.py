@@ -96,6 +96,9 @@ class TestSupabaseCloudDB(unittest.TestCase):
         self.assertFalse(is_supabase_configured("", ""))
         self.assertFalse(is_supabase_configured("https://demo.supabase.co", ""))
         self.assertTrue(is_supabase_configured("https://demo.supabase.co", "sb_test_key"))
+        # Normalizes SUPABASE_URL even if user pasted a trailing /rest/v1 path
+        c = SupabaseRestClient(url="https://demo.supabase.co/rest/v1/", api_key="sb_test_key")
+        self.assertEqual(c._build_url("users"), "https://demo.supabase.co/rest/v1/users")
 
     def test_full_end_to_end_across_all_7_modules_on_supabase(self) -> None:
         mock_pg = MockPostgREST()
