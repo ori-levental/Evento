@@ -34,7 +34,7 @@ def run() -> None:
         guest_page = guest_ctx.new_page()
         guest_page.goto(rsvp_url, wait_until="networkidle")
         guest_page.wait_for_selector("#rsvp-view:not(.hidden)", timeout=10000)
-        assert "שרה לוי" in guest_page.locator("#rsvp-guest-name").inner_text()
+        guest_page.wait_for_selector("#rsvp-guest-name:has-text('שרה לוי')", timeout=10000)
         guest_page.select_option("#rsvp-public-status", "attending")
         guest_page.fill("#rsvp-public-plus", "2")
         guest_page.fill("#rsvp-public-dietary", "צמחוני")
