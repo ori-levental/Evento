@@ -110,3 +110,7 @@ CREATE TABLE IF NOT EXISTS event_tasks (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_event ON event_tasks (event_id);
+
+-- Grant full access on all public tables to the backend service_role
+GRANT USAGE ON SCHEMA public TO service_role;
+GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
