@@ -277,7 +277,7 @@ class UserAccountsAppContext:
             "event_id": event.event_id,
             "name": event.name,
             "event_type": event.event_type,
-            "event_date": event.event_date,
+            "event_date": event.event_date.isoformat() if hasattr(event.event_date, "isoformat") else str(event.event_date),
             "expected_attendees": event.expected_attendees,
             "vendor_count": summary["vendor_count"],
             "vendor_categories": sorted({v.category for v in vendors}),
@@ -385,7 +385,7 @@ def handle_api_request(
                 rsvp_payload["event"] = {
                     "name": ev_obj.name,
                     "event_type": ev_obj.event_type,
-                    "event_date": ev_obj.event_date,
+                    "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
                 }
         return status, rsvp_payload
 

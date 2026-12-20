@@ -13,7 +13,7 @@ def run() -> None:
         page = context.new_page()
         register_and_login_ui(page, prefix="tc07")
         create_event_ui(page, name="חתונת RSVP", event_type="Wedding", attendees=100)
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#guests-section", timeout=10000)
 
         page.click("#guest-add-btn")
@@ -34,7 +34,7 @@ def run() -> None:
         guest_page = guest_ctx.new_page()
         guest_page.goto(rsvp_url, wait_until="networkidle")
         guest_page.wait_for_selector("#rsvp-view:not(.hidden)", timeout=10000)
-        assert "שרה לוי" in guest_page.locator("#rsvp-guest-name").inner_text()
+        guest_page.wait_for_selector("#rsvp-guest-name:has-text('שרה לוי')", timeout=10000)
         guest_page.select_option("#rsvp-public-status", "attending")
         guest_page.fill("#rsvp-public-plus", "2")
         guest_page.fill("#rsvp-public-dietary", "צמחוני")
@@ -44,7 +44,7 @@ def run() -> None:
 
         # Reload organizer guest list -> confirmed headcount should be 3 (1 + 2 plus-ones)
         page.reload(wait_until="networkidle")
-        page.click("#events-grid button:has-text('פתח אירוע')")
+        page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#gs-headcount", timeout=10000)
         assert page.locator("#gs-headcount").inner_text().strip() == "3"
         browser.close()
