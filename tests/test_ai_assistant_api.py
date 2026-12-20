@@ -195,6 +195,24 @@ class TestAIAssistantUnifiedAPI(unittest.TestCase):
         )
         self.assertEqual(status, HTTPStatus.BAD_REQUEST)
 
+        # Off-topic abuse -> blocked politely with 200 & context_engine
+        status, off_res = handle_api_request(
+            self.ctx, "POST", "/api/ai/chat",
+            {"event_id": self.event_id, "message": "כמה זה 20 כפול 20?"},
+            auth_token=self.owner_token,
+        )
+        self.assertEqual(status, HTTPStatus.OK)
+        self.assertIn("אך ורק בתכנון וניהול האירוע", off_res["assistant_message"]["content"])
+
+        # Rate limit exceeded -> 429 Too Many Requests
+        self.ctx.ai_ctx.service.max_requests_per_window = 1
+        status, _ = handle_api_request(
+            self.ctx, "POST", "/api/ai/chat",
+            {"event_id": self.event_id, "message": "עוד שאלה על האירוע"},
+            auth_token=self.owner_token,
+        )
+        self.assertEqual(status, HTTPStatus.TOO_MANY_REQUESTS)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -743,7 +743,9 @@ function renderAiMessages(messages) {
         const isUser = m.role === "user";
         const sourceBadge = isUser
             ? "אתה"
-            : (m.source === "gemini" ? "Evento AI · Gemini" : "Evento AI · Context Engine");
+            : (m.source === "gemini"
+                ? "Evento AI · Gemini"
+                : (m.source === "guardrail" ? "Evento AI · Guardrail" : "Evento AI · Context Engine"));
         return `
         <div class="ai-msg ${isUser ? "ai-msg-user" : "ai-msg-assistant"}">
             <div class="ai-msg-meta">${escapeHtml(sourceBadge)}</div>
