@@ -145,7 +145,7 @@ class AIAssistantService:
 
         if not reply_text:
             reply_text = self.rule_engine.reply(cleaned_prompt, context)
-            source = "context_engine"
+            source = "guardrail" if blocked_locally else "context_engine"
 
         assistant_msg = ChatMessage(
             message_id=str(uuid.uuid4()),
