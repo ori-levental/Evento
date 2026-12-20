@@ -162,7 +162,21 @@ class UserAccountsAppContext:
         self.sent_emails: List[Dict[str, str]] = []
         load_dotenv_if_present()
 
-        use_supabase = supabase_client is not None or is_supabase_configured()
+        # If caller explicitly injected in-memory repositories (unit/API tests) without
+        # passing a supabase_client, stay strictly offline and never hit live Supabase.
+        in_test_override = supabase_client is None and any(
+            r is not None
+            for r in (
+                repository,
+                event_repository,
+                collaboration_repository,
+                vendor_repository,
+                ai_repository,
+                guest_repository,
+                task_repository,
+            )
+        )
+        use_supabase = supabase_client is not None or (not in_test_override and is_supabase_configured())
         sb_client = supabase_client if supabase_client is not None else (SupabaseRestClient() if use_supabase else None)
         self.db_backend = "Supabase Cloud" if sb_client is not None else "Local SQLite"
 
