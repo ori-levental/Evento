@@ -27,68 +27,17 @@ The project is architected with **strict backend module isolation (Zero Backend 
    - Automated email notifications upon sharing, collaborator listing, access permission checks (`has_event_access`), and collaborator removal.
    - Dedicated SQLite database: `evento_collaboration.db` (`SQLiteCollaborationRepository`).
 
-4. **`modules/vendor_management/` – Vendor Management (Epic: Vendor Management)**
-   - Add, edit, delete and filter the vendors of each event (Venue, Catering, Photography, Music, Decoration, Other).
-   - Quotes, deposits and payment status (`not_paid` / `deposit_paid` / `fully_paid`) with an automatic budget summary (total quoted, paid, balance due).
-   - Role-based access injected by the gateway: event owner and co-organizers can edit, viewers can only read, everyone else gets `403`; anonymous requests get `401`.
-   - API: `GET /api/vendors?event_id=&category=`, `POST /api/vendors/create`, `POST /api/vendors/update`, `POST /api/vendors/delete`.
-   - Dedicated SQLite database: `evento_vendors.db` (`SQLiteVendorRepository`).
+5. **`modules/ai_assistant/` – Context-Aware AI Planning Assistant (Epics #31 & #116, Feature #437, User Story #438)**
+   - Personalized Hebrew task checklists, budget analyses, vendor gap detection, and timeline recommendations based on live read-only event, vendor, and collaboration context.
+   - Strict **Read-Only Guardrails** (AI Constraint 6.5): refuses autonomous data modification/deletion requests.
+   - Supports optional live Google Gemini REST API (`EVENTO_GEMINI_API_KEY` in `.env`, zero external dependencies) with seamless automatic fallback to the offline `ContextAwareRuleEngine`.
+   - Role-based access injected by the gateway: event owner, co-organizers, and viewers can chat and request recommendations; only owners/co-organizers can clear history; unauthorized users get `403` and anonymous requests get `401`.
+   - API: `GET /api/ai/history?event_id=`, `POST /api/ai/chat`, `POST /api/ai/recommendations`, `POST /api/ai/clear`.
+   - Dedicated SQLite database: `evento_ai.db` (`SQLiteAIRepository`).
 
 ---
 
-## Running with Docker (recommended)
-
-Requirements: [Docker Desktop](https://www.docker.com/products/docker-desktop/).
-
-```powershell
-copy .env.example .env      # optional: fill in SMTP settings for real e-mails
-docker compose up --build
-```
-
-| Service    | Container         | URL                     | Role                                               |
-|------------|-------------------|-------------------------|----------------------------------------------------|
-| `frontend` | `evento-frontend` | http://localhost:8080   | nginx – serves the SPA and forwards `/api/*`       |
-| `backend`  | `evento-backend`  | http://localhost:8000   | Python API server (`modules/user_accounts/web_server.py`) |
-
-SQLite data is stored in the named volume `evento-data`, so it survives `docker compose down`.
-To wipe it: `docker compose down -v`.
-
-Run the full test suite inside a container:
-
-```powershell
-docker compose --profile test run --build --rm tests
-```
-
-### Project structure
-
-```
-Enento/
-├── docker/
-│   ├── backend/Dockerfile      # Python 3.12 image for the API server
-│   └── frontend/               # nginx image + reverse-proxy config
-├── docker-compose.yml          # frontend + backend (+ tests profile)
-├── modules/                    # isolated backend modules + SPA frontend
-├── tests/                      # unit & API tests
-├── docs/                       # backlog documentation
-├── .env.example                # template – copy to .env (never committed)
-└── .gitignore
-```
-
-### Continuous Integration
-
-Every pull request to `master` runs `.github/workflows/ci.yml`: unit + API tests with a coverage report, then a Docker build with a smoke test through nginx.
-
-### Git workflow / PR policy
-
-- No direct pushes to `master`.
-- Every team member works on their own branch (`feature/<name>`, `fix/<name>`, `infra/<name>`).
-- Code goes into `master` only through a Pull Request approved by the team lead.
-- Link each branch/PR to its Azure DevOps task (`AB#<work item id>` in the commit or PR title).
-- `.env` holds secrets and is kept locally by each member – it is listed in `.gitignore`.
-
----
-
-## Running the Unified Application (without Docker)
+## Running the Unified Application
 
 Start the unified web server (serving the full-screen UI and `/api/auth/*`, `/api/events/*`, and `/api/collaboration/*` endpoints):
 
@@ -101,9 +50,18 @@ Open in your browser:
 
 ---
 
+## Optional: Real SMTP Email Delivery (`.env`)
+
+By default, verification codes and collaboration invitations are logged and displayed in the in-app notification center. To also send **real emails** via SMTP TLS (e.g., Gmail):
+
+1. Copy `.env.example` to `.env` in the project root.
+2. Set `EVENTO_SMTP_EMAIL` and `EVENTO_SMTP_PASSWORD` (your 16-character Google App Password).
+
+---
+
 ## Running Unit & API Tests
 
-All 31 automated unit and API tests in `tests/` use the `Israel Israeli` (`israel.israeli@example.com`) persona and run with zero external dependencies:
+All 15 automated unit and API tests in `tests/` use the `Israel Israeli` (`israel.israeli@example.com`) persona and run with zero external dependencies:
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
