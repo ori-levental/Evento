@@ -26,6 +26,16 @@ from modules.ai_assistant.web_server import (
     AIAssistantAppContext,
     handle_api_request as handle_ai_api_request,
 )
+from modules.guest_management.repository import GuestRepository, SQLiteGuestRepository
+from modules.guest_management.web_server import (
+    GuestManagementAppContext,
+    handle_api_request as handle_guests_api_request,
+)
+from modules.task_management.repository import SQLiteTaskRepository, TaskRepository
+from modules.task_management.web_server import (
+    TaskManagementAppContext,
+    handle_api_request as handle_tasks_api_request,
+)
 from modules.event_collaboration.repository import (
     CollaborationRepository,
     SQLiteCollaborationRepository,
@@ -134,6 +144,8 @@ class UserAccountsAppContext:
         collaboration_repository: Optional[CollaborationRepository] = None,
         vendor_repository: Optional[VendorRepository] = None,
         ai_repository: Optional[AIRepository] = None,
+        guest_repository: Optional[GuestRepository] = None,
+        task_repository: Optional[TaskRepository] = None,
     ) -> None:
         self.sent_emails: List[Dict[str, str]] = []
 
@@ -193,6 +205,18 @@ class UserAccountsAppContext:
             context_provider=self.build_ai_event_context,
         )
 
+        # Module 6: Guest Management & Public RSVP Portal (Epics #1 & #21)
+        self.guest_ctx = GuestManagementAppContext(
+            repository=guest_repository or SQLiteGuestRepository(data_path("evento_guests.db")),
+            access_checker=self.event_access_level,
+        )
+
+        # Module 7: Event Task Management (Epic #11)
+        self.task_ctx = TaskManagementAppContext(
+            repository=task_repository or SQLiteTaskRepository(data_path("evento_tasks.db")),
+            access_checker=self.event_access_level,
+        )
+
     def build_ai_event_context(self, event_id: str) -> Optional[Dict[str, Any]]:
         """Builds a read-only planning snapshot for the AI module without coupling modules."""
         event = self.event_ctx.repository.get_by_id(event_id)
@@ -201,6 +225,10 @@ class UserAccountsAppContext:
         vendors = self.vendor_ctx.repository.list_by_event(event_id)
         summary = self.vendor_ctx.service.summary(vendors)
         collaborators = self.collab_ctx.repository.list_by_event(event_id)
+        guests = self.guest_ctx.repository.list_by_event(event_id)
+        guest_summary = self.guest_ctx.service.summary(guests)
+        tasks = self.task_ctx.repository.list_by_event(event_id)
+        task_summary = self.task_ctx.service.summary(tasks)
         return {
             "event_id": event.event_id,
             "name": event.name,
@@ -213,6 +241,12 @@ class UserAccountsAppContext:
             "total_paid": summary["total_paid"],
             "balance_due": summary["balance_due"],
             "collaborator_count": len(collaborators),
+            "guest_count": guest_summary["total_guests"],
+            "confirmed_headcount": guest_summary["confirmed_headcount"],
+            "pending_rsvp_count": guest_summary["pending"],
+            "task_count": task_summary["total_tasks"],
+            "completed_tasks": task_summary["done"],
+            "open_tasks": task_summary["todo"] + task_summary["in_progress"],
         }
 
     def event_access_level(self, event_id: str, user_email: str) -> Optional[str]:
@@ -297,6 +331,38 @@ def handle_api_request(
             except AuthenticationError:
                 user_email = ""
         return handle_ai_api_request(ctx.ai_ctx, method, path, q_params, body, user_email)
+
+    # Delegate /api/rsvp* (Public Guest RSVP Portal – no login required) and /api/guests* to Module 6
+    if path.startswith("/api/rsvp"):
+        status, rsvp_payload = handle_guests_api_request(ctx.guest_ctx, method, path, q_params, body, "")
+        if status == HTTPStatus.OK and "guest" in rsvp_payload:
+            ev_obj = ctx.event_ctx.repository.get_by_id(rsvp_payload["guest"]["event_id"])
+            if ev_obj is not None:
+                rsvp_payload["event"] = {
+                    "name": ev_obj.name,
+                    "event_type": ev_obj.event_type,
+                    "event_date": ev_obj.event_date,
+                }
+        return status, rsvp_payload
+
+    if path.startswith("/api/guests"):
+        user_email = ""
+        if token:
+            try:
+                user_email = ctx.account_service.get_authenticated_user(token).email
+            except AuthenticationError:
+                user_email = ""
+        return handle_guests_api_request(ctx.guest_ctx, method, path, q_params, body, user_email)
+
+    # Delegate /api/tasks* to Module 7 (Event Task Management) – requires a logged-in user
+    if path.startswith("/api/tasks"):
+        user_email = ""
+        if token:
+            try:
+                user_email = ctx.account_service.get_authenticated_user(token).email
+            except AuthenticationError:
+                user_email = ""
+        return handle_tasks_api_request(ctx.task_ctx, method, path, q_params, body, user_email)
 
     # Delegate /api/collaboration/* to Module 3 (Event Collaboration)
     if path.startswith("/api/collaboration"):
@@ -567,7 +633,7 @@ def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
     ctx = UserAccountsAppContext()
     handler_cls = create_request_handler(ctx)
     server = HTTPServer((host, port), handler_cls)
-    print(f"Evento Unified Server (Modules 1 + 2 + 3) running at http://{host}:{port}")
+    print(f"Evento Unified Server (Modules 1-7) running at http://{host}:{port}")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -59,6 +59,10 @@ jobs:
           test "$code" = "401"
           ai_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/api/ai/history?event_id=x")
           test "$ai_code" = "401"
+          guests_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/api/guests?event_id=x")
+          test "$guests_code" = "401"
+          tasks_code=$(curl -s -o /dev/null -w "%{http_code}" "http://localhost:8080/api/tasks?event_id=x")
+          test "$tasks_code" = "401"
 
       - name: Run tests inside the container
         run: docker compose --profile test run --build --rm tests
