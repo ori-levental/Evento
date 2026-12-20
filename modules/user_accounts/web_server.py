@@ -21,6 +21,11 @@ from urllib.parse import parse_qs, urlparse
 # Allow running this file directly via the IDE 'Run' button
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..")))
 
+from modules.ai_assistant.repository import AIRepository, SQLiteAIRepository
+from modules.ai_assistant.web_server import (
+    AIAssistantAppContext,
+    handle_api_request as handle_ai_api_request,
+)
 from modules.event_collaboration.repository import (
     CollaborationRepository,
     SQLiteCollaborationRepository,
@@ -125,6 +130,7 @@ class UserAccountsAppContext:
         event_repository: Optional[EventRepository] = None,
         collaboration_repository: Optional[CollaborationRepository] = None,
         vendor_repository: Optional[VendorRepository] = None,
+        ai_repository: Optional[AIRepository] = None,
     ) -> None:
         self.sent_emails: List[Dict[str, str]] = []
 
@@ -175,6 +181,36 @@ class UserAccountsAppContext:
             repository=vendor_repository or SQLiteVendorRepository(data_path("evento_vendors.db")),
             access_checker=self.event_access_level,
         )
+
+        # Module 5: Context-Aware AI Planning Assistant (isolated repository; read-only context injected)
+        load_dotenv_if_present()
+        self.ai_ctx = AIAssistantAppContext(
+            repository=ai_repository or SQLiteAIRepository(data_path("evento_ai.db")),
+            access_checker=self.event_access_level,
+            context_provider=self.build_ai_event_context,
+        )
+
+    def build_ai_event_context(self, event_id: str) -> Optional[Dict[str, Any]]:
+        """Builds a read-only planning snapshot for the AI module without coupling modules."""
+        event = self.event_ctx.repository.get_by_id(event_id)
+        if event is None:
+            return None
+        vendors = self.vendor_ctx.repository.list_by_event(event_id)
+        summary = self.vendor_ctx.service.summary(vendors)
+        collaborators = self.collab_ctx.repository.list_by_event(event_id)
+        return {
+            "event_id": event.event_id,
+            "name": event.name,
+            "event_type": event.event_type,
+            "event_date": event.event_date,
+            "expected_attendees": event.expected_attendees,
+            "vendor_count": summary["vendor_count"],
+            "vendor_categories": sorted({v.category for v in vendors}),
+            "total_quoted": summary["total_quoted"],
+            "total_paid": summary["total_paid"],
+            "balance_due": summary["balance_due"],
+            "collaborator_count": len(collaborators),
+        }
 
     def event_access_level(self, event_id: str, user_email: str) -> Optional[str]:
         """
@@ -247,6 +283,16 @@ def handle_api_request(
             except AuthenticationError:
                 user_email = ""
         return handle_vendors_api_request(ctx.vendor_ctx, method, path, q_params, body, user_email)
+
+    # Delegate /api/ai/* to Module 5 (Context-Aware AI Planning Assistant) – requires a logged-in user
+    if path.startswith("/api/ai"):
+        user_email = ""
+        if token:
+            try:
+                user_email = ctx.account_service.get_authenticated_user(token).email
+            except AuthenticationError:
+                user_email = ""
+        return handle_ai_api_request(ctx.ai_ctx, method, path, q_params, body, user_email)
 
     # Delegate /api/collaboration/* to Module 3 (Event Collaboration)
     if path.startswith("/api/collaboration"):

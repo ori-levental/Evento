@@ -1,0 +1,266 @@
+"""
+Context-aware AI reasoning engines for Evento:
+1. GeminiRestClient: optional live Google Gemini REST API client (zero external deps,
+   activated automatically when EVENTO_GEMINI_API_KEY or GEMINI_API_KEY is set).
+2. ContextAwareRuleEngine: deterministic, offline-safe, context-aware planning engine
+   producing personalized Hebrew task checklists, budget analyses, vendor gap detection,
+   and timeline guidance strictly in read-only mode.
+"""
+
+import json
+import os
+from typing import Any, Callable, Dict, List, Optional
+from urllib import error as urllib_error
+from urllib import request as urllib_request
+
+from .models import ChatMessage, EventPlanningContext
+from .validators import is_mutating_request
+
+LLMClient = Callable[[str, EventPlanningContext, List[ChatMessage]], Optional[str]]
+
+_EVENT_TYPE_LABELS = {
+    "Wedding": "חתונה",
+    "Birthday": "יום הולדת",
+    "Party": "מסיבה",
+    "Family Gathering": "מפגש משפחתי",
+    "Other": "אירוע פרטי",
+}
+
+_CATEGORY_LABELS = {
+    "Venue": "אולם / מקום",
+    "Catering": "קייטרינג",
+    "Photography": "צילום",
+    "Music": "מוזיקה / DJ",
+    "Decoration": "עיצוב",
+    "Other": "אחר",
+}
+
+_ESSENTIAL_CATEGORIES_BY_TYPE = {
+    "Wedding": ["Venue", "Catering", "Photography", "Music", "Decoration"],
+    "Birthday": ["Venue", "Catering", "Music", "Decoration"],
+    "Party": ["Venue", "Catering", "Music"],
+    "Family Gathering": ["Venue", "Catering", "Photography"],
+    "Other": ["Venue", "Catering"],
+}
+
+_PER_GUEST_BENCHMARK_ILS = {
+    "Wedding": 450,
+    "Birthday": 160,
+    "Party": 180,
+    "Family Gathering": 140,
+    "Other": 200,
+}
+
+
+class GeminiRestClient:
+    """
+    Lightweight Google Gemini REST API adapter using Python's stdlib urllib.
+    Returns None gracefully if no API key is configured or if the external call fails,
+    allowing the service to fall back seamlessly to ContextAwareRuleEngine.
+    """
+
+    def __init__(
+        self,
+        api_key: Optional[str] = None,
+        model: Optional[str] = None,
+        timeout_seconds: float = 12.0,
+        http_post: Optional[Callable[[str, Dict[str, Any], Dict[str, str], float], Dict[str, Any]]] = None,
+    ) -> None:
+        self._explicit_api_key = api_key
+        self.model = model or os.environ.get("EVENTO_GEMINI_MODEL", "gemini-2.0-flash")
+        self.timeout_seconds = timeout_seconds
+        self._http_post = http_post or self._default_http_post
+
+    @property
+    def api_key(self) -> str:
+        if self._explicit_api_key is not None:
+            return self._explicit_api_key.strip()
+        return (
+            os.environ.get("EVENTO_GEMINI_API_KEY", "").strip()
+            or os.environ.get("GEMINI_API_KEY", "").strip()
+        )
+
+    @staticmethod
+    def _default_http_post(
+        url: str,
+        payload: Dict[str, Any],
+        headers: Dict[str, str],
+        timeout: float,
+    ) -> Dict[str, Any]:
+        body = json.dumps(payload).encode("utf-8")
+        req = urllib_request.Request(
+            url,
+            data=body,
+            headers=headers,
+            method="POST",
+        )
+        with urllib_request.urlopen(req, timeout=timeout) as resp:
+            return json.loads(resp.read().decode("utf-8"))
+
+    def __call__(
+        self,
+        prompt: str,
+        context: EventPlanningContext,
+        history: List[ChatMessage],
+    ) -> Optional[str]:
+        key = self.api_key
+        if not key:
+            return None
+
+        system_text = (
+            "You are Evento AI, a helpful Hebrew-first event planning assistant. "
+            "You operate strictly in READ-ONLY advisory mode: never claim to have "
+            "deleted, edited, or created database records. Base your advice on the "
+            f"following live event context: {json.dumps(context.to_summary_dict(), ensure_ascii=False)}"
+        )
+
+        contents: List[Dict[str, Any]] = []
+        for msg in history[-6:]:
+            role = "user" if msg.role == "user" else "model"
+            contents.append({"role": role, "parts": [{"text": msg.content}]})
+        contents.append({"role": "user", "parts": [{"text": prompt}]})
+
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{self.model}:generateContent"
+        headers = {
+            "Content-Type": "application/json",
+            "x-goog-api-key": key,
+        }
+        payload = {
+            "system_instruction": {"parts": [{"text": system_text}]},
+            "contents": contents,
+            "generationConfig": {"temperature": 0.4, "maxOutputTokens": 600},
+        }
+        try:
+            data = self._http_post(url, payload, headers, self.timeout_seconds)
+            candidates = data.get("candidates") or []
+            if not candidates:
+                return None
+            parts = (candidates[0].get("content") or {}).get("parts") or []
+            text = "\n".join(str(p.get("text", "")).strip() for p in parts if p.get("text")).strip()
+            return text or None
+        except (urllib_error.URLError, TimeoutError, ValueError, KeyError, OSError):
+            return None
+
+
+class ContextAwareRuleEngine:
+    """
+    Deterministic context-aware event planning engine.
+    Generates tailored Hebrew recommendations from live event, vendor, and budget context.
+    """
+
+    def build_structured_recommendations(self, context: EventPlanningContext) -> Dict[str, List[str]]:
+        type_he = _EVENT_TYPE_LABELS.get(context.event_type, "אירוע")
+        attendees = max(context.expected_attendees, 0)
+        days = context.days_until_event()
+        booked = set(context.vendor_categories)
+        essential = _ESSENTIAL_CATEGORIES_BY_TYPE.get(context.event_type, ["Venue", "Catering"])
+        missing_categories = [c for c in essential if c not in booked]
+
+        # 1. Tasks recommendations
+        tasks: List[str] = []
+        if attendees > 0:
+            tasks.append(
+                f"הכנת רשימת מוזמנים ראשונית עבור {attendees} משתתפים ושליחת אישורי הגעה (RSVP) לפחות 3 שבועות מראש."
+            )
+        if missing_categories:
+            missing_he = ", ".join(_CATEGORY_LABELS.get(c, c) for c in missing_categories)
+            tasks.append(f"קבלת הצעות מחיר וסגירת ספקים חסרים לקטגוריות: {missing_he}.")
+        if context.balance_due > 0:
+            tasks.append(f"הסדרת יתרת תשלומים פתוחה לספקים בסך ₪{context.balance_due:,.0f} לפני מועד האירוע.")
+        if context.collaborator_count == 0 and attendees >= 80:
+            tasks.append("שיתוף מארגן שותף (Co-Organizer) לחלוקת משימות ותיאום ספקים ביום האירוע.")
+        tasks.append(f"הכנת צ'קליסט תפעולי ולוח זמנים מפורט ליום ה{type_he} ושליחתו לכל הספקים.")
+
+        # 2. Budget recommendations
+        budget: List[str] = []
+        benchmark_per_guest = _PER_GUEST_BENCHMARK_ILS.get(context.event_type, 200)
+        estimated_budget = attendees * benchmark_per_guest if attendees > 0 else 0
+        if estimated_budget > 0:
+            budget.append(
+                f"אומדן תקציב מקובל ל{type_he} של {attendees} אורחים: כ-₪{estimated_budget:,.0f} (כ-₪{benchmark_per_guest} לאורח)."
+            )
+        if context.total_quoted > 0:
+            budget.append(
+                f"מצב ספקים נוכחי: הצעות מחיר בסך ₪{context.total_quoted:,.0f}, שולם ₪{context.total_paid:,.0f}, יתרה פתוחה ₪{context.balance_due:,.0f}."
+            )
+            if estimated_budget > 0 and context.total_quoted > estimated_budget * 1.15:
+                budget.append("התראת חריגה: סך הצעות המחיר גבוה ביותר מ-15% מהאומדן המקובל — מומלץ להשוות הצעות חלופיות.")
+        else:
+            budget.append("עדיין לא הוזנו הצעות מחיר מספקים — מומלץ להזין ספקים כדי לעקוב בזמן אמת אחר תקציב מול ביצוע.")
+        budget.append("שמירת רזרבה של 10%–15% מהתקציב להוצאות בלתי צפויות.")
+
+        # 3. Vendors recommendations
+        vendors: List[str] = []
+        if missing_categories:
+            for cat in missing_categories:
+                vendors.append(f"חסר ספק בקטגוריית {_CATEGORY_LABELS.get(cat, cat)} — מומלץ להוסיף ולהשוות לפחות 2–3 הצעות.")
+        else:
+            vendors.append(f"כל קטגוריות הליבה עבור {type_he} כבר מכוסות ({context.vendor_count} ספקים רשומים) — כל הכבוד!")
+        if context.vendor_count > 0:
+            vendors.append("וודאו שכל ספק כולל טלפון, אימייל, סכום מקדמה והערות שעת הגעה בחוזה.")
+
+        # 4. Timeline recommendations
+        timeline: List[str] = []
+        if days is None:
+            timeline.append("הגדירו תאריך אירוע מדויק כדי לקבל לוח זמנים מדורג לאחור.")
+        elif days < 0:
+            timeline.append(f"תאריך האירוע ({context.event_date}) כבר חלף — ניתן לסגור תשלומים אחרונים ולתעד לקחים.")
+        elif days <= 7:
+            timeline.append(f"דחיפות גבוהה (נותרו {days} ימים!): אשר הגעה סופית מול כל הספקים וסגור יתרות תשלום פתוחות מיד.")
+            timeline.append("הכן דף קשר חירום ולוח זמנים שעתי לכל הצוות.")
+        elif days <= 30:
+            timeline.append(f"חודש אחרון לפני האירוע (נותרו {days} ימים): בצע סבב אישורי הגעה סופי ותאם זמני הקמה מול הספקים.")
+        else:
+            timeline.append(f"נותרו {days} ימים עד {context.event_date}: זמן מצוין לסגירת ספקים עיקריים וקיבוע תקציב.")
+            timeline.append("קבע אבני דרך: 60 יום לפני — סגירת ספקים; 21 יום לפני — שליחת הזמנות; 7 ימים לפני — אישור סופי.")
+
+        return {
+            "tasks": tasks,
+            "budget": budget,
+            "vendors": vendors,
+            "timeline": timeline,
+        }
+
+    def format_recommendations(self, context: EventPlanningContext, focus: str = "all") -> str:
+        sections = self.build_structured_recommendations(context)
+        type_he = _EVENT_TYPE_LABELS.get(context.event_type, "אירוע")
+        header = (
+            f"המלצות מותאמות אישית עבור \"{context.name}\" "
+            f"({type_he}, {context.expected_attendees} משתתפים, תאריך: {context.event_date or 'לא צוין'}):"
+        )
+        titles = {
+            "tasks": "📋 משימות מומלצות",
+            "budget": "💰 ניתוח תקציב",
+            "vendors": "🧾 ספקים ופערי כיסוי",
+            "timeline": "⏳ לוח זמנים ודחיפות",
+        }
+        chosen = list(titles.keys()) if focus == "all" else [focus]
+        blocks = [header]
+        for key in chosen:
+            lines = [f"\n{titles[key]}:"]
+            for idx, item in enumerate(sections[key], start=1):
+                lines.append(f"{idx}. {item}")
+            blocks.append("\n".join(lines))
+        return "\n".join(blocks)
+
+    def reply(self, prompt: str, context: EventPlanningContext) -> str:
+        # Enforce read-only AI constraint (Section 6.5 of Project Initiation)
+        if is_mutating_request(prompt):
+            return (
+                "לתשומת לבך: עוזר ה-AI של Evento פועל במצב קריאה והמלצה בלבד (Read-Only) "
+                "ואינו משנה או מוחק נתונים במערכת באופן עצמאי.\n"
+                "כדי לבצע מחיקה או עריכה של אירועים או ספקים, השתמש בכפתורי הניהול במסך פרטי האירוע. "
+                "אשמח להמליץ לך אילו פעולות כדאי לבצע!"
+            )
+
+        lower = prompt.lower()
+        if any(k in lower for k in ("תקציב", "כסף", "מחיר", "עלות", "תשלום", "יתרה", "budget", "cost", "price")):
+            return self.format_recommendations(context, focus="budget")
+        if any(k in lower for k in ("ספק", "קייטרינג", "אולם", "צילום", "מוזיקה", "dj", "vendor", "catering")):
+            return self.format_recommendations(context, focus="vendors")
+        if any(k in lower for k in ("זמן", "לוז", "לו\"ז", "תאריך", "ימים", "דחוף", "timeline", "schedule")):
+            return self.format_recommendations(context, focus="timeline")
+        if any(k in lower for k in ("משימ", "צ'קליסט", "צקליסט", "מה לעשות", "task", "todo", "checklist")):
+            return self.format_recommendations(context, focus="tasks")
+
+        return self.format_recommendations(context, focus="all")
