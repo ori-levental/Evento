@@ -569,10 +569,12 @@ async function openOverview(eventId) {
     if (guestSearch) guestSearch.value = "";
     const taskFilter = document.getElementById("task-filter");
     if (taskFilter) taskFilter.value = "";
-    await loadVendors();
-    await loadGuests();
-    await loadTasks();
-    await loadAiHistory();
+    await Promise.all([
+        loadVendors(),
+        loadGuests(),
+        loadTasks(),
+        loadAiHistory(),
+    ]);
 }
 
 /* ==========================================================

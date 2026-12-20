@@ -14,7 +14,7 @@ import smtplib
 import sys
 from email.message import EmailMessage
 from http import HTTPStatus
-from http.server import BaseHTTPRequestHandler, HTTPServer
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import parse_qs, urlparse
 
@@ -676,7 +676,7 @@ def create_request_handler(ctx: UserAccountsAppContext):
 def run_server(host: str = "127.0.0.1", port: int = 8000) -> None:
     ctx = UserAccountsAppContext()
     handler_cls = create_request_handler(ctx)
-    server = HTTPServer((host, port), handler_cls)
+    server = ThreadingHTTPServer((host, port), handler_cls)
     print(f"Evento Unified Server (Modules 1-7 | DB: {ctx.db_backend}) running at http://{host}:{port}")
     try:
         server.serve_forever()
