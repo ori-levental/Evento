@@ -59,7 +59,8 @@ class GeminiRestClient:
     allowing the service to fall back seamlessly to ContextAwareRuleEngine.
     """
 
-    DEFAULT_MODEL = "gemini-2.5-flash"
+    DEFAULT_MODEL = "gemini-3.5-flash-lite"
+    FALLBACK_MODELS = ("gemini-3.5-flash-lite", "gemini-3.8-flash")
 
     def __init__(
         self,
@@ -183,8 +184,9 @@ class GeminiRestClient:
         }
 
         models_to_try = [self.model]
-        if self.DEFAULT_MODEL not in models_to_try:
-            models_to_try.append(self.DEFAULT_MODEL)
+        for fallback in self.FALLBACK_MODELS:
+            if fallback not in models_to_try:
+                models_to_try.append(fallback)
 
         for model_name in models_to_try:
             try:
