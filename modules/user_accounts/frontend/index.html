@@ -5,8 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
     <link rel="stylesheet" href="/styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
 </head>
-<body>
+<body class="auth-active">
     <div class="app-container">
         <!-- BRAND LOGO HEADER -->
         <header class="brand-header">
@@ -60,65 +63,153 @@
              ========================================================== -->
 
         <!-- VIEW 1: AUTHENTICATION (LOGIN / REGISTER) -->
-        <main id="auth-view" class="card narrow-card">
-            <div class="tabs">
-                <button id="tab-login" class="tab-btn active" onclick="switchAuthTab('login')">התחברות</button>
-                <button id="tab-register" class="tab-btn" onclick="switchAuthTab('register')">הרשמה חדשה</button>
+        <!-- VIEW 1: AUTHENTICATION (LIQUID DUAL-MASK LOGIN / REGISTER) -->
+        <main id="auth-view" class="liquid-auth-root">
+            <!-- Shared SVG dual clip-path masks (exact inverse clipping) -->
+            <svg class="liquid-mask-defs" width="0" height="0" aria-hidden="true">
+                <defs>
+                    <clipPath id="clip-blue" clipPathUnits="userSpaceOnUse">
+                        <path id="path-blue" d="" />
+                    </clipPath>
+                    <clipPath id="clip-white" clipPathUnits="userSpaceOnUse">
+                        <path id="path-white" clip-rule="evenodd" d="" />
+                    </clipPath>
+                </defs>
+            </svg>
+
+            <!-- LAYER 1: WHITE WORLD (visible everywhere EXCEPT inside blue liquid) -->
+            <div id="layer-white" class="world-layer">
+                <div class="giant-mark top" data-parallax="-1">EVENTO</div>
+                <div class="giant-mark bottom" data-parallax="1">EVENTO</div>
+
+                <div class="liquid-pane white-invite-left">
+                    <div class="invite-box">
+                        <h2 class="invite-title">פעם ראשונה<br>כאן?</h2>
+                        <p class="invite-desc">הגדירו חשבון מארגן תוך דקה ורכזו את האירועים, האורחים והספקים במקום אחד.</p>
+                        <button type="button" class="btn-editorial" id="liquid-to-register-btn" onclick="switchAuthTab('register')">
+                            <span>פתח חשבון</span>
+                            <span class="arr arr-right">→</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="liquid-pane white-invite-right">
+                    <div class="invite-box">
+                        <h2 class="invite-title">כבר יש לך<br>חשבון?</h2>
+                        <p class="invite-desc">חזרו למסך הכניסה והמשיכו לתכנן את האירוע הבא שלכם.</p>
+                        <button type="button" class="btn-editorial" id="liquid-to-login-btn" onclick="switchAuthTab('login')">
+                            <span class="arr arr-left">←</span>
+                            <span>חזרה לכניסה</span>
+                        </button>
+                    </div>
+                </div>
             </div>
 
-            <!-- LOGIN FORM -->
-            <form id="login-form" class="form-section" onsubmit="handleLogin(event)">
-                <h2>התחברות למערכת</h2>
-                <div class="form-group">
-                    <label for="login-email">כתובת אימייל</label>
-                    <input type="email" id="login-email" placeholder="israel.israeli@example.com" required>
-                </div>
-                <div class="form-group">
-                    <label for="login-password">סיסמה</label>
-                    <input type="password" id="login-password" placeholder="הזן סיסמה" required>
-                </div>
-                <button type="submit" class="btn btn-primary full-width">התחבר</button>
-                <div class="text-center mt-12">
-                    <button type="button" class="btn-link" onclick="showForgotView()">שכחתי את הסיסמה?</button>
-                </div>
-            </form>
+            <!-- LAYER 2: BLUE LIQUID WORLD (visible STRICTLY inside blue liquid) -->
+            <div id="layer-blue" class="world-layer">
+                <div class="giant-mark top" data-parallax="-1">EVENTO</div>
+                <div class="giant-mark bottom" data-parallax="1">EVENTO</div>
 
-            <!-- REGISTER FORM -->
-            <form id="register-form" class="form-section hidden" onsubmit="handleRegister(event)">
-                <h2>יצירת חשבון מארגן חדש</h2>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="reg-first-name">שם פרטי</label>
-                        <input type="text" id="reg-first-name" placeholder="Israel" required>
+                <div class="liquid-mobile-tabs" role="tablist">
+                    <button type="button" id="tab-login" class="active" onclick="switchAuthTab('login')">התחברות</button>
+                    <button type="button" id="tab-register" onclick="switchAuthTab('register')">הרשמה חדשה</button>
+                </div>
+
+                <!-- LEFT 50%: REGISTER FORM -->
+                <section class="liquid-pane blue-form-left" aria-label="יצירת חשבון מארגן חדש">
+                    <div class="liquid-form-box">
+                        <h2 class="liquid-form-heading">הרשמה</h2>
+                        <p class="liquid-form-lead">מלאו את הפרטים לפתיחת חשבון חדש במערכת.</p>
+
+                        <form id="register-form" onsubmit="handleRegister(event)">
+                            <div class="liquid-grid-2">
+                                <div class="liquid-field">
+                                    <div class="draw-field">
+                                        <input type="text" id="reg-first-name" class="no-icon" placeholder="שם פרטי" aria-label="שם פרטי" required>
+                                    </div>
+                                </div>
+                                <div class="liquid-field">
+                                    <div class="draw-field">
+                                        <input type="text" id="reg-last-name" class="no-icon" placeholder="שם משפחה" aria-label="שם משפחה" required>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="liquid-field">
+                                <div class="draw-field">
+                                    <input type="email" id="reg-email" class="email-rtl-placeholder" placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
+                                </div>
+                            </div>
+
+                            <div class="liquid-grid-2">
+                                <div class="liquid-field">
+                                    <div class="draw-field">
+                                        <input type="password" id="reg-password" placeholder="סיסמה" aria-label="סיסמה" oninput="updatePasswordChecklist()" required>
+                                        <button type="button" class="liquid-eye-btn" data-toggle-pw="reg-password" aria-label="הצג סיסמה">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                                <div class="liquid-field">
+                                    <div class="draw-field">
+                                        <input type="password" id="reg-confirm-password" placeholder="אימות סיסמה" aria-label="אימות סיסמה" oninput="updatePasswordChecklist()" required>
+                                        <button type="button" class="liquid-eye-btn" data-toggle-pw="reg-confirm-password" aria-label="הצג סיסמה">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <ul class="liquid-pw-rules" id="password-checklist">
+                                <li id="rule-len">לפחות 8 תווים</li>
+                                <li id="rule-upper">לפחות אות גדולה אחת באנגלית (A-Z)</li>
+                                <li id="rule-digit">לפחות מספר אחד (0-9)</li>
+                                <li id="rule-special">לפחות תו מיוחד אחד (!@#$%^&*)</li>
+                                <li id="rule-match">שתי הסיסמאות תואמות</li>
+                            </ul>
+
+                            <button type="submit" class="btn-liquid-primary">הירשם למערכת</button>
+                        </form>
                     </div>
-                    <div class="form-group">
-                        <label for="reg-last-name">שם משפחה</label>
-                        <input type="text" id="reg-last-name" placeholder="Israeli" required>
+                </section>
+
+                <!-- RIGHT 50%: LOGIN FORM -->
+                <section class="liquid-pane blue-form-right" aria-label="התחברות למערכת">
+                    <div class="liquid-form-box">
+                        <h1 class="liquid-form-heading">התחברות למערכת</h1>
+                        <p class="liquid-form-lead">הזינו את פרטי החשבון שלכם כדי להמשיך.</p>
+
+                        <form id="login-form" onsubmit="handleLogin(event)">
+                            <div class="liquid-field">
+                                <div class="draw-field">
+                                    <input type="email" id="login-email" class="email-rtl-placeholder" placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
+                                </div>
+                            </div>
+
+                            <div class="liquid-field">
+                                <div class="draw-field">
+                                    <input type="password" id="login-password" placeholder="סיסמה" aria-label="סיסמה" required>
+                                    <button type="button" class="liquid-eye-btn" data-toggle-pw="login-password" aria-label="הצג סיסמה">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <button type="submit" class="btn-liquid-primary">התחבר</button>
+
+                            <div class="liquid-form-meta">
+                                <button type="button" class="liquid-link-btn" onclick="showForgotView()">שכחתי את הסיסמה?</button>
+                                <span class="liquid-brand-mini">EVENTO</span>
+                            </div>
+                        </form>
                     </div>
-                </div>
-                <div class="form-group">
-                    <label for="reg-email">כתובת אימייל</label>
-                    <input type="email" id="reg-email" placeholder="israel.israeli@example.com" required>
-                </div>
-                <div class="form-group">
-                    <label for="reg-password">סיסמה</label>
-                    <input type="password" id="reg-password" placeholder="לפחות 8 תווים" oninput="updatePasswordChecklist()" required>
-                </div>
-                <div class="form-group">
-                    <label for="reg-confirm-password">אימות סיסמה (הזן שוב)</label>
-                    <input type="password" id="reg-confirm-password" placeholder="הזן סיסמה בשנית" oninput="updatePasswordChecklist()" required>
-                </div>
+                </section>
+            </div>
 
-                <ul class="password-rules" id="password-checklist">
-                    <li id="rule-len">לפחות 8 תווים</li>
-                    <li id="rule-upper">לפחות אות גדולה אחת באנגלית (A-Z)</li>
-                    <li id="rule-digit">לפחות מספר אחד (0-9)</li>
-                    <li id="rule-special">לפחות תו מיוחד אחד (!@#$%^&*)</li>
-                    <li id="rule-match">שתי הסיסמאות תואמות</li>
-                </ul>
-
-                <button type="submit" class="btn btn-primary full-width">הירשם למערכת</button>
-            </form>
+            <!-- Compact floating mailbox toggle (visible only on auth page) -->
+            <button type="button" id="auth-mailbox-fab" class="auth-mailbox-fab" onclick="toggleAuthMailbox()">
+                <span>📬 הודעות וקודי אימות</span>
+            </button>
         </main>
 
         <!-- PUBLIC GUEST RSVP PORTAL (NO LOGIN REQUIRED - Epic #21) -->
