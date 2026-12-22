@@ -611,7 +611,16 @@ async function openOverview(eventId) {
     document.getElementById("overview-name").textContent = currentOverviewEvent.name;
     document.getElementById("overview-date").textContent = currentOverviewEvent.event_date;
     document.getElementById("overview-attendees").textContent = currentOverviewEvent.expected_attendees;
-    document.getElementById("overview-organizer").textContent = currentOverviewEvent.organizer_id;
+    const isMe = currentUser && currentUser.email && currentOverviewEvent.organizer_id === currentUser.email;
+    const orgDisplay = isMe
+        ? `${currentUser.first_name || ""} ${currentUser.last_name || ""}`.trim() || currentOverviewEvent.organizer_id
+        : currentOverviewEvent.organizer_id;
+    document.getElementById("overview-organizer").textContent = orgDisplay;
+    const cdEl = document.getElementById("overview-countdown");
+    if (cdEl && currentOverviewEvent.event_date) {
+        const diff = Math.ceil((new Date(currentOverviewEvent.event_date + "T00:00:00") - new Date()) / 86400000);
+        cdEl.textContent = diff > 0 ? `בעוד ${diff} ימים` : (diff === 0 ? "היום!" : `עבר לפני ${Math.abs(diff)} ימים`);
+    }
     const typeTextEl = document.getElementById("overview-type-text");
     if (typeTextEl) {
         typeTextEl.textContent = currentOverviewEvent.event_type;
@@ -1666,3 +1675,20 @@ function focusAiAssistant() {
         if (input) input.focus();
     }, 320);
 }
+
+
+// Close dev mailbox drawer automatically on click-outside or Escape
+document.addEventListener("click", (e) => {
+    const panel = document.getElementById("dev-mailbox-panel");
+    const fab = document.querySelector(".auth-mailbox-fab");
+    if (!panel || !panel.classList.contains("drawer-open")) return;
+    if (!panel.contains(e.target) && (!fab || !fab.contains(e.target))) {
+        panel.classList.remove("drawer-open");
+    }
+});
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+        const panel = document.getElementById("dev-mailbox-panel");
+        if (panel) panel.classList.remove("drawer-open");
+    }
+});
