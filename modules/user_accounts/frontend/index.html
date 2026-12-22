@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
-    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/styles.css?v=5">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
@@ -320,40 +320,26 @@
 
         <!-- EVENT OVERVIEW -->
         <section id="event-overview-view" class="card hidden">
-            <div class="section-header">
-                <div>
+            <div class="section-header ov-hero-clean">
+                <div class="ov-hero-main">
                     <span id="overview-badge" class="type-badge">Wedding</span>
+                    <span id="overview-type-text" class="hidden">Wedding</span>
                     <h2 id="overview-name">שם האירוע</h2>
+                    <div class="ov-hero-meta">
+                        <span id="overview-date">2027-05-20</span>
+                        <span class="ov-dot">·</span>
+                        <span id="overview-countdown"></span>
+                        <span class="ov-dot">·</span>
+                        <span><strong id="overview-attendees">250</strong> משתתפים</span>
+                        <span class="ov-dot">·</span>
+                        <span>מארגן: <strong id="overview-organizer">ישראל ישראלי</strong></span>
+                    </div>
                 </div>
-                <button type="button" class="btn btn-outline" onclick="showEventsDashboard()">← חזרה ללוח האירועים</button>
-            </div>
-
-            <div class="overview-details">
-                <div class="detail-box">
-                    <span class="detail-label">תאריך האירוע</span>
-                    <strong id="overview-date">2027-05-20</strong>
+                <div class="ov-hero-actions">
+                    <button type="button" class="ov-hero-btn" onclick="openEditFromOverview()">עריכה</button>
+                    <button type="button" class="ov-hero-btn ov-hero-danger" onclick="deleteFromOverview()">מחיקה</button>
+                    <button type="button" class="ov-hero-btn ov-hero-back" onclick="showEventsDashboard()">← חזרה</button>
                 </div>
-                <div class="detail-box">
-                    <span class="detail-label">מספר משתתפים מתוכנן</span>
-                    <strong id="overview-attendees">250</strong>
-                </div>
-                <div class="detail-box">
-                    <span class="detail-label">מארגן ראשי</span>
-                    <strong id="overview-organizer">israel.israeli@example.com</strong>
-                </div>
-                <div class="detail-box">
-                    <span class="detail-label">סוג האירוע</span>
-                    <strong id="overview-type-text">Wedding</strong>
-                </div>
-            </div>
-
-            <div class="overview-actions">
-                <button type="button" class="btn btn-secondary" onclick="openEditFromOverview()">ערוך פרטי אירוע</button>
-                <button type="button" class="btn btn-primary" onclick="openCollabForCurrentEvent()">🤝 שתף מארגנים לאירוע זה</button>
-                <button type="button" class="btn btn-outline" onclick="scrollToSection('guests-section')">👥 מוזמנים ו-RSVP</button>
-                <button type="button" class="btn btn-outline" onclick="scrollToSection('tasks-section')">✅ משימות</button>
-                <button type="button" class="btn btn-outline" onclick="scrollToAiSection()">🤖 עוזר AI לתכנון</button>
-                <button type="button" class="btn btn-danger" onclick="deleteFromOverview()">מחק אירוע</button>
             </div>
 
             <!-- VENDOR MANAGEMENT (Module 4) -->
@@ -798,7 +784,7 @@
         </aside>
     </div>
 
-    <script src="/app.js"></script>
+    <script src="/app.js?v=5"></script>
 
     <!-- Floating bottom navigation dock inside an opened event -->
     <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט באירוע">

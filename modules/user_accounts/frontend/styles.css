@@ -1933,3 +1933,194 @@ body:not(.auth-active) #top-navbar .top-events-pill:hover {
         height: 52px;
     }
 }
+
+
+/* ==========================================================
+   ROUND 4: Clean Overview Hero & Balanced Summary Tiles
+   ========================================================== */
+body:not(.auth-active) #event-overview-view > .section-header.ov-hero-clean {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+}
+
+.ov-hero-main {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ov-hero-meta {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 4px;
+    font-size: 0.94rem;
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.ov-hero-meta strong {
+    color: #fff;
+    font-weight: 700;
+}
+
+.ov-dot {
+    opacity: 0.55;
+}
+
+.ov-hero-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.ov-hero-btn {
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-family: inherit;
+    font-size: 0.85rem;
+    font-weight: 700;
+    padding: 9px 16px;
+    border-radius: 999px;
+    cursor: pointer;
+    backdrop-filter: blur(8px);
+    transition: all 0.22s ease;
+}
+
+.ov-hero-btn:hover {
+    background: rgba(255, 255, 255, 0.26);
+    transform: translateY(-2px);
+}
+
+.ov-hero-btn.ov-hero-danger:hover {
+    background: #be123c;
+    border-color: #be123c;
+}
+
+.ov-hero-btn.ov-hero-back {
+    background: #fff;
+    color: var(--ink);
+    border-color: #fff;
+}
+
+.ov-hero-btn.ov-hero-back:hover {
+    background: var(--cobalt-soft);
+    color: var(--cobalt);
+    border-color: var(--cobalt-soft);
+}
+
+/* Balanced equal-width summary tiles for vendors / guests / tasks */
+body:not(.auth-active) .vendor-summary,
+body:not(.auth-active) .guest-summary,
+body:not(.auth-active) .task-summary {
+    display: grid !important;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)) !important;
+    gap: 14px !important;
+    margin: 18px 0 22px !important;
+    padding: 0 !important;
+    background: transparent !important;
+    border: none !important;
+}
+
+body:not(.auth-active) .vendor-summary .detail-box,
+body:not(.auth-active) .guest-summary .detail-box,
+body:not(.auth-active) .task-summary .detail-box {
+    background: var(--cream);
+    border: none;
+    border-radius: 20px;
+    padding: 18px 20px;
+    text-align: center;
+    box-shadow: 0 8px 20px -16px rgba(18, 24, 43, 0.18);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+}
+
+body:not(.auth-active) .vendor-summary .detail-box strong,
+body:not(.auth-active) .guest-summary .detail-box strong,
+body:not(.auth-active) .task-summary .detail-box strong {
+    font-family: 'Outfit', 'Heebo', sans-serif;
+    font-size: 1.55rem;
+    font-weight: 800;
+    color: var(--ink);
+}
+
+body:not(.auth-active) .vendor-toolbar,
+body:not(.auth-active) .guest-toolbar,
+body:not(.auth-active) .task-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+body:not(.auth-active) .vendors-section,
+body:not(.auth-active) .guests-section,
+body:not(.auth-active) .tasks-section,
+body:not(.auth-active) .ai-assistant-section {
+    background: transparent;
+    padding: 20px 4px;
+    margin-top: 12px;
+    border-top: 1px solid rgba(18, 24, 43, 0.08);
+    scroll-margin-top: 24px;
+}
+
+/* Remove harsh dashed box on empty vendor/guest/task states */
+body:not(.auth-active) .vendors-section .empty-state,
+body:not(.auth-active) .guests-section .empty-state,
+body:not(.auth-active) .tasks-section .empty-state {
+    border-radius: 22px;
+    border: 1.5px dashed rgba(18, 24, 43, 0.14);
+    background: rgba(251, 248, 243, 0.65);
+    padding: 36px 20px;
+    color: var(--muted);
+}
+
+
+/* ==========================================================
+   ROUND 5 FIXES:
+   - Hard-hide #dev-mailbox-panel until explicitly opened
+     so it never covers "שכחתי את הסיסמה?" or stays stuck open
+   - Fix browser autofill white background on dark blue inputs
+   ========================================================== */
+body.auth-active #dev-mailbox-panel:not(.drawer-open) {
+    display: none !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+}
+
+body.auth-active #dev-mailbox-panel.drawer-open {
+    display: block !important;
+    opacity: 1 !important;
+    transform: translateY(0) !important;
+    pointer-events: auto !important;
+}
+
+/* Keep forgot-password link always crisp and readable */
+body.auth-active .liquid-link-btn {
+    color: rgba(255, 255, 255, 0.88);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+}
+
+body.auth-active .liquid-link-btn:hover {
+    color: #fff;
+}
+
+/* Fix Chrome/Edge autofill jarring white rectangle on blue auth inputs */
+body.auth-active input:-webkit-autofill,
+body.auth-active input:-webkit-autofill:hover,
+body.auth-active input:-webkit-autofill:focus {
+    -webkit-text-fill-color: #ffffff !important;
+    -webkit-box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.08) inset !important;
+    box-shadow: 0 0 0 1000px rgba(255, 255, 255, 0.08) inset !important;
+    caret-color: #ffffff !important;
+    transition: background-color 9999s ease-in-out 0s;
+}
