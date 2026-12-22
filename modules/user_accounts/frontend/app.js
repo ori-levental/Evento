@@ -460,31 +460,76 @@ async function loadEvents() {
 
     cachedOrganizerEvents = data.ok && data.events ? data.events : [];
 
+    const spotlightEl = document.getElementById("spotlight-banner-container");
     if (cachedOrganizerEvents.length === 0) {
+        if (spotlightEl) spotlightEl.innerHTML = "";
         grid.innerHTML = `<div class="empty-state">עדיין אין אירועים המשויכים לחשבון <strong>${organizerId}</strong>.<br>לחץ על <strong>"+ יצירת אירוע חדש"</strong> כדי ליצור את האירוע הראשון שלך!</div>`;
         return;
     }
 
-    grid.innerHTML = cachedOrganizerEvents
-        .map(
-            (ev) => `
-            <div class="event-card">
+    // Build curved cobalt spotlight banner for the nearest upcoming event
+    if (spotlightEl) {
+        const sorted = [...cachedOrganizerEvents].sort((a, b) => (a.event_date || "").localeCompare(b.event_date || ""));
+        const feat = sorted[0];
+        let daysLeft = "";
+        if (feat && feat.event_date) {
+            const diff = Math.ceil((new Date(feat.event_date + "T00:00:00") - new Date()) / 86400000);
+            daysLeft = diff >= 0 ? String(diff) : "0";
+        }
+        spotlightEl.innerHTML = feat ? `
+            <div class="spotlight-event" onclick="openOverview('${feat.event_id}')">
                 <div>
-                    <span class="type-badge">${ev.event_type}</span>
+                    <span class="spotlight-tag">האירוע הקרוב שלך · ${feat.event_type}</span>
+                    <h3>${feat.name}</h3>
+                    <div class="spotlight-meta">${feat.event_date} · ${feat.expected_attendees} משתתפים מתוכננים</div>
+                </div>
+                ${daysLeft !== "" ? `
+                <div class="countdown-bubble">
+                    <span class="num">${daysLeft}</span>
+                    <span class="lbl">ימים נותרו</span>
+                </div>` : ""}
+                <svg class="spotlight-wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
+                    <path d="M0,30 C300,60 600,0 900,32 C1050,48 1140,26 1200,18 L1200,60 L0,60 Z" fill="#ffffff"></path>
+                </svg>
+            </div>
+        ` : "";
+    }
+
+    const themes = ["theme-cobalt", "theme-terracotta", "theme-sage", "theme-plum"];
+    const heMonths = ["ינו", "פבר", "מרץ", "אפר", "מאי", "יונ", "יול", "אוג", "ספט", "אוק", "נוב", "דצמ"];
+
+    grid.innerHTML = cachedOrganizerEvents
+        .map((ev, idx) => {
+            const theme = themes[idx % themes.length];
+            let dayStr = "—";
+            let monStr = "";
+            if (ev.event_date && /^\d{4}-\d{2}-\d{2}/.test(ev.event_date)) {
+                const parts = ev.event_date.slice(0, 10).split("-");
+                dayStr = String(parseInt(parts[2], 10));
+                monStr = heMonths[Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1))];
+            }
+            return `
+            <div class="event-card ev-card">
+                <div class="ev-cover ${theme}" onclick="openOverview('${ev.event_id}')">
+                    <span class="ev-type-pill">${ev.event_type}</span>
+                    <div class="ev-date-badge"><b>${dayStr}</b><span>${monStr}</span></div>
+                    <svg class="wave-cut" viewBox="0 0 400 32" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M0,18 C110,36 240,0 400,20 L400,32 L0,32 Z" fill="#fffdf9"></path>
+                    </svg>
+                </div>
+                <div class="ev-body">
                     <h3>${ev.name}</h3>
-                    <div class="event-meta">
-                        📅 תאריך: <strong>${ev.event_date}</strong><br>
-                        👥 משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong>
+                    <div class="ev-meta-line">
+                        תאריך: <strong>${ev.event_date}</strong> · משתתפים: <strong>${ev.expected_attendees}</strong>
+                    </div>
+                    <div class="card-actions">
+                        <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
+                        <button type="button" class="btn btn-outline" onclick="openCollabForEventId('${ev.event_id}')">שתף</button>
+                        <button type="button" class="btn btn-danger" onclick="deleteEventById('${ev.event_id}')">מחק</button>
                     </div>
                 </div>
-                <div class="card-actions">
-                    <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
-                    <button type="button" class="btn btn-outline" onclick="openCollabForEventId('${ev.event_id}')">🤝 שתף</button>
-                    <button type="button" class="btn btn-danger" onclick="deleteEventById('${ev.event_id}')">מחק</button>
-                </div>
-            </div>
-        `
-        )
+            </div>`;
+        })
         .join("");
 
     // Also load events shared with this organizer onto the main dashboard
