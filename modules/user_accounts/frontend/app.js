@@ -31,6 +31,10 @@ function showOnlyView(viewId) {
         }
     });
     document.body.classList.toggle("auth-active", viewId === "auth-view");
+    const dockEl = document.getElementById("event-dock");
+    if (dockEl) dockEl.classList.toggle("hidden", viewId !== "event-overview-view");
+    const fabEl = document.getElementById("ai-fab-btn");
+    if (fabEl) fabEl.classList.toggle("hidden", viewId !== "event-overview-view");
     if (viewId === "auth-view" && typeof window.syncLiquidBorderSizes === "function") {
         requestAnimationFrame(window.syncLiquidBorderSizes);
     }
@@ -62,6 +66,11 @@ function updateUserInfoInUI(user) {
     const navNameEl = document.getElementById("nav-user-name");
     if (navNameEl) {
         navNameEl.textContent = `${user.first_name} ${user.last_name}`;
+    }
+    const avatarEl = document.getElementById("nav-user-avatar");
+    if (avatarEl) {
+        const ch = (user.first_name || user.email || "E").trim().charAt(0).toUpperCase();
+        avatarEl.textContent = ch || "E";
     }
     const orgLabelEl = document.getElementById("events-organizer-label");
     if (orgLabelEl) {
@@ -461,9 +470,15 @@ async function loadEvents() {
     cachedOrganizerEvents = data.ok && data.events ? data.events : [];
 
     const spotlightEl = document.getElementById("spotlight-banner-container");
+    const addCardHtml = `
+        <button type="button" class="ev-card-add" onclick="openCreateEventForm()">
+            <span class="plus">+</span>
+            <span>יצירת אירוע חדש</span>
+        </button>`;
+
     if (cachedOrganizerEvents.length === 0) {
         if (spotlightEl) spotlightEl.innerHTML = "";
-        grid.innerHTML = `<div class="empty-state">עדיין אין אירועים המשויכים לחשבון <strong>${organizerId}</strong>.<br>לחץ על <strong>"+ יצירת אירוע חדש"</strong> כדי ליצור את האירוע הראשון שלך!</div>`;
+        grid.innerHTML = addCardHtml;
         return;
     }
 
@@ -530,7 +545,7 @@ async function loadEvents() {
                 </div>
             </div>`;
         })
-        .join("");
+        .join("") + addCardHtml;
 
     // Also load events shared with this organizer onto the main dashboard
     await loadSharedEventsIntoDashboard(organizerId);
@@ -1622,3 +1637,32 @@ function toggleAuthMailbox() {
         });
     });
 })();
+
+
+function scrollToEventSection(sectionId, btnEl) {
+    const el = document.getElementById(sectionId);
+    if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+        el.classList.remove("section-pulse");
+        void el.offsetWidth;
+        el.classList.add("section-pulse");
+    }
+    if (btnEl) {
+        document.querySelectorAll("#event-dock button").forEach((b) => b.classList.remove("active"));
+        btnEl.classList.add("active");
+    }
+}
+
+function focusAiAssistant() {
+    const el = document.getElementById("ai-assistant-section");
+    if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.classList.remove("section-pulse");
+        void el.offsetWidth;
+        el.classList.add("section-pulse");
+    }
+    setTimeout(() => {
+        const input = document.getElementById("ai-chat-input");
+        if (input) input.focus();
+    }, 320);
+}
