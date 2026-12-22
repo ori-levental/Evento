@@ -98,8 +98,8 @@ function hideAlert() {
 
 function switchAuthTab(tab) {
     hideAlert();
-    const loginTab = document.getElementById("tab-login");
-    const regTab = document.getElementById("tab-register");
+    const loginTab = document.getElementById("m-tab-login");
+    const regTab = document.getElementById("m-tab-register");
     const isReg = tab !== "login";
 
     if (loginTab) loginTab.classList.toggle("active", !isReg);
