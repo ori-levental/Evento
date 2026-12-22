@@ -19,22 +19,16 @@
 
         <!-- TOP TOOLBAR NAVBAR (VISIBLE WHEN LOGGED IN) -->
         <nav id="top-navbar" class="top-navbar card hidden">
-            <div class="nav-links">
-                <button type="button" id="nav-btn-events" class="nav-btn active" onclick="switchMainModule('events')">
-                    האירועים שלי
-                </button>
-                <button type="button" id="nav-btn-collab" class="nav-btn" onclick="switchMainModule('collab')">
-                    שיתוף צוות
-                </button>
-                <button type="button" id="nav-btn-account" class="nav-btn" onclick="switchMainModule('account')">
-                    הגדרות חשבון
-                </button>
-            </div>
-            <div class="nav-user-area">
-                <span class="status-pill">מחובר</span>
+            <button type="button" id="nav-btn-account" class="user-profile-pill" onclick="switchMainModule('account')" title="הגדרות חשבון">
+                <span id="nav-user-avatar" class="user-avatar-circle">I</span>
                 <span id="nav-user-name" class="nav-user-name">Israel Israeli</span>
-                <button type="button" class="btn btn-outline btn-sm" onclick="handleLogout()">התנתק</button>
-            </div>
+            </button>
+
+            <div class="top-brand" onclick="switchMainModule('events')" title="EVENTO">EVENTO<span>.</span></div>
+
+            <button type="button" id="nav-btn-events" class="nav-btn active top-events-pill" onclick="switchMainModule('events')">
+                האירועים שלי
+            </button>
         </nav>
 
         <div id="alert-box" class="alert hidden"></div>
@@ -268,7 +262,7 @@
                     <h2>לוח האירועים שלי</h2>
                     <p class="muted-text">צור אירוע חדש או נהל את האירועים של <strong id="events-organizer-label"></strong>.</p>
                 </div>
-                <button type="button" class="btn btn-primary" onclick="openCreateEventForm()">+ יצירת אירוע חדש</button>
+                <button type="button" id="nav-btn-collab" class="btn btn-outline btn-sm" onclick="switchMainModule('collab')">שיתוף צוות</button>
             </div>
 
             <div id="spotlight-banner-container"></div>
@@ -720,6 +714,10 @@
                 </div>
                 <button type="button" class="btn btn-danger btn-sm" onclick="openVerifyScreen('delete')">מחק חשבון</button>
             </div>
+
+            <div class="profile-logout-bar">
+                <button type="button" class="btn btn-outline profile-logout-btn" onclick="handleLogout()">התנתק מהחשבון</button>
+            </div>
         </section>
 
         <!-- VIEW 4: STEP 1 OF EMAIL/PASSWORD CHANGE – SEND & VERIFY CODE -->
@@ -801,5 +799,23 @@
     </div>
 
     <script src="/app.js"></script>
+
+    <!-- Floating bottom navigation dock inside an opened event -->
+    <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט באירוע">
+        <button type="button" data-dock="vendors" onclick="scrollToEventSection('vendors-section', this)">ספקים</button>
+        <button type="button" data-dock="guests" onclick="scrollToEventSection('guests-section', this)">אורחים</button>
+        <button type="button" data-dock="tasks" onclick="scrollToEventSection('tasks-section', this)">משימות</button>
+        <button type="button" data-dock="rsvp" onclick="scrollToEventSection('guests-section', this)">הזמנות</button>
+        <button type="button" data-dock="collab" onclick="openCollabForCurrentEvent()">שיתוף צוות</button>
+    </div>
+
+    <!-- Cute floating round AI assistant button inside an opened event -->
+    <button type="button" id="ai-fab-btn" class="ai-fab-btn hidden" onclick="focusAiAssistant()" title="עוזר המשימות והתכנון" aria-label="פתח עוזר AI">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+            <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"></path>
+        </svg>
+    </button>
+
 </body>
 </html>
