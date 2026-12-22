@@ -7,46 +7,27 @@
     <link rel="stylesheet" href="/styles.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@300;400;500;600;700;800;900&family=Outfit:wght@700;800;900&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Frank+Ruhl+Libre:wght@500;700;900&family=Heebo:wght@300;400;500;600;700;800;900&family=Outfit:wght@600;700;800;900&display=swap" rel="stylesheet">
 </head>
 <body class="auth-active">
     <div class="app-container">
         <!-- BRAND LOGO HEADER -->
-        <header class="brand-header">
-            <div class="evento-logo-wrap">
-                <div class="evento-wordmark" dir="ltr" aria-label="EVENTO">
-                    <span class="cal-e" aria-hidden="true">
-                        <span class="cal-rings"><i></i><i></i></span>
-                        <span class="cal-top"></span>
-                        <span class="cal-grid">
-                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
-                            <b class="lit"></b><b></b><b></b>
-                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
-                            <b class="lit"></b><b></b><b></b>
-                            <b class="lit"></b><b class="lit"></b><b class="lit"></b>
-                        </span>
-                    </span>
-                    <span class="word-letter">V</span>
-                    <span class="word-letter">E</span>
-                    <span class="word-letter">N</span>
-                    <span class="word-letter">T</span>
-                    <span class="word-letter">O</span>
-                </div>
-                <p class="subtitle">מערכת חכמה לתכנון וניהול אירועים</p>
-            </div>
+                <header class="brand-header">
+            <div class="evento-wordmark-clean" dir="ltr">EVENTO</div>
+            <p class="subtitle-clean">ניהול ותכנון אירועים</p>
         </header>
 
         <!-- TOP TOOLBAR NAVBAR (VISIBLE WHEN LOGGED IN) -->
         <nav id="top-navbar" class="top-navbar card hidden">
             <div class="nav-links">
                 <button type="button" id="nav-btn-events" class="nav-btn active" onclick="switchMainModule('events')">
-                    📅 האירועים שלי
+                    האירועים שלי
                 </button>
                 <button type="button" id="nav-btn-collab" class="nav-btn" onclick="switchMainModule('collab')">
-                    🤝 שיתוף צוות ומארגנים
+                    שיתוף צוות
                 </button>
                 <button type="button" id="nav-btn-account" class="nav-btn" onclick="switchMainModule('account')">
-                    👤 הגדרות חשבון
+                    הגדרות חשבון
                 </button>
             </div>
             <div class="nav-user-area">
@@ -86,7 +67,7 @@
                     <div class="invite-box">
                         <h2 class="invite-title">פעם ראשונה<br>כאן?</h2>
                         <p class="invite-desc">הגדירו חשבון מארגן תוך דקה ורכזו את האירועים, האורחים והספקים במקום אחד.</p>
-                        <button type="button" class="btn-editorial" id="liquid-to-register-btn" onclick="switchAuthTab('register')">
+                        <button type="button" class="btn-editorial" id="tab-register" onclick="switchAuthTab('register')">
                             <span>פתח חשבון</span>
                             <span class="arr arr-right">→</span>
                         </button>
@@ -97,7 +78,7 @@
                     <div class="invite-box">
                         <h2 class="invite-title">כבר יש לך<br>חשבון?</h2>
                         <p class="invite-desc">חזרו למסך הכניסה והמשיכו לתכנן את האירוע הבא שלכם.</p>
-                        <button type="button" class="btn-editorial" id="liquid-to-login-btn" onclick="switchAuthTab('login')">
+                        <button type="button" class="btn-editorial" id="tab-login" onclick="switchAuthTab('login')">
                             <span class="arr arr-left">←</span>
                             <span>חזרה לכניסה</span>
                         </button>
@@ -111,8 +92,8 @@
                 <div class="giant-mark bottom" data-parallax="1">EVENTO</div>
 
                 <div class="liquid-mobile-tabs" role="tablist">
-                    <button type="button" id="tab-login" class="active" onclick="switchAuthTab('login')">התחברות</button>
-                    <button type="button" id="tab-register" onclick="switchAuthTab('register')">הרשמה חדשה</button>
+                    <button type="button" id="m-tab-login" class="active" onclick="switchAuthTab('login')">התחברות</button>
+                    <button type="button" id="m-tab-register" onclick="switchAuthTab('register')">הרשמה חדשה</button>
                 </div>
 
                 <!-- LEFT 50%: REGISTER FORM -->
@@ -208,13 +189,13 @@
 
             <!-- Compact floating mailbox toggle (visible only on auth page) -->
             <button type="button" id="auth-mailbox-fab" class="auth-mailbox-fab" onclick="toggleAuthMailbox()">
-                <span>📬 הודעות וקודי אימות</span>
+                <span>הודעות וקודי אימות</span>
             </button>
         </main>
 
         <!-- PUBLIC GUEST RSVP PORTAL (NO LOGIN REQUIRED - Epic #21) -->
         <section id="rsvp-view" class="card narrow-card hidden">
-            <h2>📩 אישור הגעה לאירוע (RSVP)</h2>
+            <h2>אישור הגעה לאירוע</h2>
             <p class="muted-text" id="rsvp-event-info">טוען פרטי הזמנה...</p>
             <form id="rsvp-public-form" class="mt-16" onsubmit="handleSubmitPublicRsvp(event)">
                 <input type="hidden" id="rsvp-token-input">
@@ -294,7 +275,7 @@
 
             <div id="shared-events-dashboard-section" class="hidden">
                 <hr class="divider">
-                <h3>🤝 אירועים ששותפו איתי</h3>
+                <h3>אירועים ששותפו איתי</h3>
                 <p class="muted-text">אירועים שמארגנים אחרים שיתפו עם החשבון שלך.</p>
                 <div id="shared-events-grid" class="events-grid"></div>
             </div>
@@ -384,7 +365,7 @@
             <div id="vendors-section" class="vendors-section">
                 <div class="section-header">
                     <div>
-                        <h3>🧾 ספקי האירוע</h3>
+                        <h3>ספקי האירוע</h3>
                         <p class="muted-text">ניהול ספקים, הצעות מחיר ומעקב תשלומים.</p>
                     </div>
                     <div class="vendor-toolbar">
@@ -472,7 +453,7 @@
             <div id="guests-section" class="vendors-section">
                 <div class="section-header">
                     <div>
-                        <h3>👥 רשימת מוזמנים ואישורי הגעה (RSVP)</h3>
+                        <h3>מוזמנים ואישורי הגעה</h3>
                         <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.</p>
                     </div>
                     <div class="vendor-toolbar">
@@ -541,7 +522,7 @@
             <div id="tasks-section" class="vendors-section">
                 <div class="section-header">
                     <div>
-                        <h3>✅ משימות האירוע</h3>
+                        <h3>משימות האירוע</h3>
                         <p class="muted-text">מעקב משימות, עדיפויות ותאריכי יעד להשלמת התכנון.</p>
                     </div>
                     <div class="vendor-toolbar">
@@ -607,7 +588,7 @@
             <div id="ai-assistant-section" class="ai-section">
                 <div class="section-header">
                     <div>
-                        <h3>🤖 עוזר תכנון AI מותאם אישית</h3>
+                        <h3>עוזר תכנון חכם</h3>
                         <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע (מצב קריאה והמלצה בלבד).</p>
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" onclick="handleClearAiHistory()">נקה שיחה</button>
@@ -670,7 +651,7 @@
             <hr class="divider">
 
             <div class="section-header">
-                <h3>👥 רשימת מארגנים שותפים באירוע הנבחר</h3>
+                <h3>מארגנים שותפים באירוע</h3>
                 <button type="button" class="btn btn-outline btn-sm" onclick="refreshCollaborators()">רענן רשימה</button>
             </div>
             <div id="collaborators-list"></div>
@@ -678,7 +659,7 @@
             <hr class="divider">
 
             <div class="section-header">
-                <h3>📥 אירועים שמארגנים אחרים שיתפו איתי</h3>
+                <h3>אירועים ששותפו איתי</h3>
                 <button type="button" class="btn btn-outline btn-sm" onclick="refreshSharedWithMe()">רענן</button>
             </div>
             <div id="shared-with-me-list"></div>
@@ -809,7 +790,7 @@
         <!-- NOTIFICATIONS & VERIFICATION INBOX PANEL -->
         <aside id="dev-mailbox-panel" class="dev-mailbox card narrow-card">
             <div class="dev-mailbox-header">
-                <span>📬 מרכז הודעות וקודי אימות (הודעות שנשלחו למייל)</span>
+                <span>מרכז הודעות וקודי אימות</span>
                 <button type="button" class="btn-link small" onclick="refreshDevEmails()">רענן</button>
             </div>
             <div id="dev-emails-list" class="dev-emails-list">
