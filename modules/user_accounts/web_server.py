@@ -493,10 +493,21 @@ def handle_api_request(
             and status == HTTPStatus.OK
             and "shared_events" in collab_payload
         ):
-            for item in collab_payload["shared_events"]:
-                ev_obj = ctx.event_ctx.repository.get_by_id(item.get("event_id", ""))
-                if ev_obj is not None:
-                    item["event"] = serialize_event(ev_obj)
+            items = collab_payload["shared_events"]
+            if ctx._io_pool is not None and len(items) > 1:
+                futures = [
+                    (item, ctx._io_pool.submit(ctx.event_ctx.repository.get_by_id, item.get("event_id", "")))
+                    for item in items
+                ]
+                for item, fut in futures:
+                    ev_obj = fut.result()
+                    if ev_obj is not None:
+                        item["event"] = serialize_event(ev_obj)
+            else:
+                for item in items:
+                    ev_obj = ctx.event_ctx.repository.get_by_id(item.get("event_id", ""))
+                    if ev_obj is not None:
+                        item["event"] = serialize_event(ev_obj)
         return status, collab_payload
 
     try:
