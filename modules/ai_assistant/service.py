@@ -116,7 +116,6 @@ class AIAssistantService:
         clean_user = user_id.strip().lower()
 
         context = self._load_context(clean_id)
-        history = self.repository.list_by_event(clean_id, limit=20)
 
         user_msg = ChatMessage(
             message_id=str(uuid.uuid4()),
@@ -130,7 +129,8 @@ class AIAssistantService:
         self.repository.save_message(user_msg)
 
         # Always enforce local guardrails (read-only, off-topic, prompt-injection)
-        # BEFORE invoking any external LLM so blocked requests consume 0 tokens.
+        # BEFORE fetching history or invoking any external LLM so blocked requests
+        # consume 0 LLM tokens and skip the redundant history query.
         blocked_locally = (
             is_mutating_request(cleaned_prompt)
             or is_prompt_injection(cleaned_prompt)
@@ -139,6 +139,11 @@ class AIAssistantService:
         reply_text: Optional[str] = None
         source = "context_engine"
         if not blocked_locally and self.llm_client is not None:
+            # Exclude the just-saved user_msg from history so llm_client receives prior turns only
+            history = [
+                m for m in self.repository.list_by_event(clean_id, limit=21)
+                if m.message_id != user_msg.message_id
+            ][-20:]
             reply_text = self.llm_client(cleaned_prompt, context, history)
             if reply_text:
                 source = "gemini"

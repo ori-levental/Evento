@@ -7,11 +7,16 @@ Context-aware AI reasoning engines for Evento:
    and timeline guidance strictly in read-only mode.
 """
 
+import http.client
+import io
 import json
 import os
-from typing import Any, Callable, Dict, List, Optional
+import threading
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib import error as urllib_error
-from urllib import request as urllib_request
+from urllib import parse as urllib_parse
+
+_GEMINI_THREAD_LOCAL = threading.local()
 
 from .models import ChatMessage, EventPlanningContext
 from .validators import is_mutating_request, is_off_topic_request, is_prompt_injection
@@ -90,21 +95,68 @@ class GeminiRestClient:
         )
 
     @staticmethod
+    def _get_pooled_connection(host: str, port: Optional[int], timeout: float) -> http.client.HTTPSConnection:
+        pool: Dict[Tuple[str, Optional[int]], http.client.HTTPSConnection] = getattr(_GEMINI_THREAD_LOCAL, "conns", None)
+        if pool is None:
+            pool = {}
+            _GEMINI_THREAD_LOCAL.conns = pool
+        key = (host, port)
+        conn = pool.get(key)
+        if conn is None:
+            conn = http.client.HTTPSConnection(host, port=port, timeout=timeout)
+            pool[key] = conn
+        return conn
+
+    @staticmethod
+    def _drop_pooled_connection(host: str, port: Optional[int]) -> None:
+        pool = getattr(_GEMINI_THREAD_LOCAL, "conns", None)
+        if not pool:
+            return
+        conn = pool.pop((host, port), None)
+        if conn is not None:
+            try:
+                conn.close()
+            except Exception:
+                pass
+
+    @classmethod
     def _default_http_post(
+        cls,
         url: str,
         payload: Dict[str, Any],
         headers: Dict[str, str],
         timeout: float,
     ) -> Dict[str, Any]:
+        parsed = urllib_parse.urlparse(url)
+        host = parsed.hostname or ""
+        port = parsed.port
+        path = parsed.path or "/"
+        if parsed.query:
+            path = f"{path}?{parsed.query}"
         body = json.dumps(payload).encode("utf-8")
-        req = urllib_request.Request(
-            url,
-            data=body,
-            headers=headers,
-            method="POST",
-        )
-        with urllib_request.urlopen(req, timeout=timeout) as resp:
-            return json.loads(resp.read().decode("utf-8"))
+        req_headers = dict(headers)
+        req_headers.setdefault("Connection", "keep-alive")
+
+        last_err: Optional[Exception] = None
+        for attempt in range(2):
+            conn = cls._get_pooled_connection(host, port, timeout)
+            try:
+                conn.request("POST", path, body=body, headers=req_headers)
+                resp = conn.getresponse()
+                raw = resp.read()
+                if resp.status >= 400:
+                    raise urllib_error.HTTPError(
+                        url, resp.status, resp.reason, resp.headers, io.BytesIO(raw)
+                    )
+                return json.loads(raw.decode("utf-8"))
+            except urllib_error.HTTPError:
+                raise
+            except (http.client.HTTPException, ConnectionError, TimeoutError, OSError) as exc:
+                cls._drop_pooled_connection(host, port)
+                last_err = exc
+                if attempt == 0:
+                    continue
+        raise urllib_error.URLError(last_err)
 
     @staticmethod
     def _build_valid_contents(history: List[ChatMessage], prompt: str) -> List[Dict[str, Any]]:

@@ -38,6 +38,9 @@ function showOnlyView(viewId) {
     if (viewId === "auth-view" && typeof window.syncLiquidBorderSizes === "function") {
         requestAnimationFrame(window.syncLiquidBorderSizes);
     }
+    if (typeof window.setLiquidAuthRunning === "function") {
+        window.setLiquidAuthRunning(viewId === "auth-view");
+    }
 }
 
 function setNavbarVisible(isVisible) {
@@ -196,6 +199,12 @@ function toggleRule(elementId, isValid) {
     }
 }
 
+const EMAIL_TRIGGER_PATHS = new Set([
+    "/api/auth/forgot-password/request",
+    "/api/auth/credentials/request-code",
+    "/api/collaboration/add",
+]);
+
 async function apiRequest(path, method = "GET", body = null) {
     const headers = { "Content-Type": "application/json" };
     if (sessionToken) {
@@ -207,7 +216,10 @@ async function apiRequest(path, method = "GET", body = null) {
     }
     const res = await fetch(path, options);
     const data = await res.json();
-    await refreshDevEmails();
+    const basePath = path.split("?")[0];
+    if (EMAIL_TRIGGER_PATHS.has(basePath)) {
+        await refreshDevEmails();
+    }
     return { status: res.status, data };
 }
 
@@ -464,6 +476,7 @@ function openEditFromOverview() {
 
 async function loadEvents() {
     const organizerId = getActiveOrganizerEmail();
+    const sharedPromise = loadSharedEventsIntoDashboard(organizerId);
     const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
     const grid = document.getElementById("events-grid");
 
@@ -479,6 +492,7 @@ async function loadEvents() {
     if (cachedOrganizerEvents.length === 0) {
         if (spotlightEl) spotlightEl.innerHTML = "";
         grid.innerHTML = addCardHtml;
+        await sharedPromise;
         return;
     }
 
@@ -547,8 +561,8 @@ async function loadEvents() {
         })
         .join("") + addCardHtml;
 
-    // Also load events shared with this organizer onto the main dashboard
-    await loadSharedEventsIntoDashboard(organizerId);
+    // Wait for shared events that were fetched in parallel
+    await sharedPromise;
 }
 
 async function loadSharedEventsIntoDashboard(organizerId) {
@@ -826,6 +840,15 @@ const RSVP_LABELS = {
     declined: "לא מגיע",
 };
 let cachedGuests = [];
+let _guestSearchTimer = null;
+
+function debouncedLoadGuests() {
+    if (_guestSearchTimer) clearTimeout(_guestSearchTimer);
+    _guestSearchTimer = setTimeout(() => {
+        _guestSearchTimer = null;
+        loadGuests();
+    }, 200);
+}
 
 async function loadGuests() {
     if (!currentOverviewEvent) return;
@@ -948,7 +971,7 @@ async function deleteGuest(guestId) {
 function copyRsvpLink(token) {
     const url = `${window.location.origin}/?rsvp=${encodeURIComponent(token)}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).catch(() => {});
+        navigator.clipboard.writeText(url).catch(() => { });
     }
     showAlert(`קישור RSVP אישי הועתק: ${url}`, "success");
 }
@@ -1254,8 +1277,9 @@ async function showCollaborationView(preselectedEventId = "") {
     setActiveNavTab("collab");
     showOnlyView("collaboration-view");
 
-    // Load the organizer's events into the select dropdown
+    // Fetch shared-with-me in parallel with the organizer's own events
     const organizerId = getActiveOrganizerEmail();
+    const sharedPromise = refreshSharedWithMe();
     const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
     cachedOrganizerEvents = data.ok && data.events ? data.events : [];
 
@@ -1279,8 +1303,7 @@ async function showCollaborationView(preselectedEventId = "") {
         }
     }
 
-    await refreshCollaborators();
-    await refreshSharedWithMe();
+    await Promise.all([refreshCollaborators(), sharedPromise]);
 }
 
 function onCollabEventSelectChange() {
@@ -1455,7 +1478,12 @@ window.addEventListener("DOMContentLoaded", restoreSessionOnLoad);
    ========================================================== */
 function toggleAuthMailbox() {
     const panel = document.getElementById("dev-mailbox-panel");
-    if (panel) panel.classList.toggle("drawer-open");
+    if (panel) {
+        panel.classList.toggle("drawer-open");
+        if (panel.classList.contains("drawer-open")) {
+            refreshDevEmails();
+        }
+    }
 }
 
 (function initLiquidAuth() {
@@ -1511,7 +1539,7 @@ function toggleAuthMailbox() {
             const y = t * H;
             const bell = Math.sin(t * Math.PI);
             const wave = Math.sin(t * Math.PI * 2.0 - time * 1.9) * 0.68
-                       + Math.cos(t * Math.PI * 3.4 + time * 1.3) * 0.32;
+                + Math.cos(t * Math.PI * 3.4 + time * 1.3) * 0.32;
             const bulge = (trans && trans.dir === 1 && trans.elapsed < 0.7)
                 ? Math.sin((trans.elapsed / 0.7) * Math.PI) * bell * 56 : 0;
             const x = xR0 + wave * ampR + bulge;
@@ -1522,7 +1550,7 @@ function toggleAuthMailbox() {
             const y = t * H;
             const bell = Math.sin(t * Math.PI);
             const wave = Math.sin(t * Math.PI * 2.1 + time * 1.8) * 0.68
-                       + Math.cos(t * Math.PI * 3.2 - time * 1.4) * 0.32;
+                + Math.cos(t * Math.PI * 3.2 - time * 1.4) * 0.32;
             const bulge = (trans && trans.dir === -1 && trans.elapsed < 0.7)
                 ? Math.sin((trans.elapsed / 0.7) * Math.PI) * bell * 56 : 0;
             const x = xL0 + wave * ampL - bulge;
@@ -1532,7 +1560,14 @@ function toggleAuthMailbox() {
     }
 
     let lastTs = performance.now();
+    let rafId = null;
+    const authEl = document.getElementById("auth-view");
+
     function tick(now) {
+        if (!authEl || authEl.classList.contains("hidden")) {
+            rafId = null;
+            return;
+        }
         const dt = Math.min((now - lastTs) / 1000, 0.04);
         lastTs = now;
         time += dt;
@@ -1562,16 +1597,30 @@ function toggleAuthMailbox() {
         [left, vL] = stepSpring(left, vL, targetL, kL, dL, dt);
         [right, vR] = stepSpring(right, vR, targetR, kR, dR, dt);
 
-        const authEl = document.getElementById("auth-view");
-        if (W > 860 && authEl && !authEl.classList.contains("hidden")) {
+        if (W > 860) {
             const waveD = buildWavePath();
             pathBlue.setAttribute("d", waveD);
             pathWhite.setAttribute("d", `M -600 -600 H ${W + 600} V ${H + 600} H -600 Z ` + waveD);
         }
 
-        requestAnimationFrame(tick);
+        rafId = requestAnimationFrame(tick);
     }
-    tick(performance.now());
+
+    window.setLiquidAuthRunning = function (running) {
+        if (running) {
+            if (!rafId) {
+                lastTs = performance.now();
+                rafId = requestAnimationFrame(tick);
+            }
+        } else if (rafId) {
+            cancelAnimationFrame(rafId);
+            rafId = null;
+        }
+    };
+
+    if (authEl && !authEl.classList.contains("hidden")) {
+        rafId = requestAnimationFrame(tick);
+    }
 
     // Self-drawing monochrome SVG borders for frameless inputs
     const syncers = [];

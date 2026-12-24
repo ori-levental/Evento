@@ -200,6 +200,9 @@ class UserAccountsAppContext:
         self._auth_cache_lock = threading.Lock()
         self._auth_cache: Dict[str, Tuple[User, float]] = {}
         self._auth_cache_ttl = 5.0
+        self._access_cache_lock = threading.Lock()
+        self._access_cache: Dict[Tuple[str, str], Tuple[Optional[str], float]] = {}
+        self._access_cache_ttl = 5.0
         self._io_pool: Optional[ThreadPoolExecutor] = (
             ThreadPoolExecutor(max_workers=4) if sb_client is not None else None
         )
@@ -357,21 +360,46 @@ class UserAccountsAppContext:
             "open_tasks": task_summary["todo"] + task_summary["in_progress"],
         }
 
+    def invalidate_access_cache(self, event_id: Optional[str] = None) -> None:
+        with self._access_cache_lock:
+            if event_id:
+                clean_id = event_id.strip()
+                stale = [k for k in self._access_cache if k[0] == clean_id]
+                for k in stale:
+                    self._access_cache.pop(k, None)
+            else:
+                self._access_cache.clear()
+
     def event_access_level(self, event_id: str, user_email: str) -> Optional[str]:
         """
         Returns "edit" for the event owner or a co-organizer, "view" for a viewer,
         or None when the user has no access to the event.
+        Uses a short-lived (5s) cache invalidated immediately on event/collaborator mutations.
         """
-        event = self.event_ctx.repository.get_by_id(event_id)
-        if event is None:
-            return None
+        clean_id = (event_id or "").strip()
         email = (user_email or "").strip().lower()
-        if event.organizer_id.strip().lower() == email:
-            return "edit"
-        collab = self.collab_ctx.repository.get_by_event_and_email(event_id, email)
-        if collab is None:
-            return None
-        return "edit" if collab.role == "co_organizer" else "view"
+        cache_key = (clean_id, email)
+        now = time.monotonic()
+        with self._access_cache_lock:
+            cached = self._access_cache.get(cache_key)
+            if cached is not None and cached[1] > now:
+                return cached[0]
+
+        event = self.event_ctx.repository.get_by_id(clean_id)
+        if event is None:
+            level: Optional[str] = None
+        elif event.organizer_id.strip().lower() == email:
+            level = "edit"
+        else:
+            collab = self.collab_ctx.repository.get_by_event_and_email(clean_id, email)
+            if collab is None:
+                level = None
+            else:
+                level = "edit" if collab.role == "co_organizer" else "view"
+
+        with self._access_cache_lock:
+            self._access_cache[cache_key] = (level, now + self._access_cache_ttl)
+        return level
 
 
 def handle_api_request(
@@ -417,7 +445,10 @@ def handle_api_request(
                         body = dict(body)
                         body["organizer_id"] = ev_obj.organizer_id
 
-        return handle_events_api_request(ctx.event_ctx, method, path, q_params, body)
+        status, ev_payload = handle_events_api_request(ctx.event_ctx, method, path, q_params, body)
+        if method == "POST" and path in ("/api/events/create", "/api/events/update", "/api/events/delete"):
+            ctx.invalidate_access_cache(event_id=req_event_id or (ev_payload.get("event") or {}).get("event_id"))
+        return status, ev_payload
 
     # Delegate /api/vendors/* to Module 4 (Vendor Management) – requires a logged-in user
     if path.startswith("/api/vendors"):
@@ -486,6 +517,8 @@ def handle_api_request(
         status, collab_payload = handle_collaboration_api_request(
             ctx.collab_ctx, method, path, q_params, body
         )
+        if method == "POST" and path in ("/api/collaboration/add", "/api/collaboration/remove"):
+            ctx.invalidate_access_cache(event_id=body.get("event_id"))
         # Enrich shared-with-me response with event details for the unified frontend
         if (
             method == "GET"
@@ -493,10 +526,21 @@ def handle_api_request(
             and status == HTTPStatus.OK
             and "shared_events" in collab_payload
         ):
-            for item in collab_payload["shared_events"]:
-                ev_obj = ctx.event_ctx.repository.get_by_id(item.get("event_id", ""))
-                if ev_obj is not None:
-                    item["event"] = serialize_event(ev_obj)
+            items = collab_payload["shared_events"]
+            if ctx._io_pool is not None and len(items) > 1:
+                futures = [
+                    (item, ctx._io_pool.submit(ctx.event_ctx.repository.get_by_id, item.get("event_id", "")))
+                    for item in items
+                ]
+                for item, fut in futures:
+                    ev_obj = fut.result()
+                    if ev_obj is not None:
+                        item["event"] = serialize_event(ev_obj)
+            else:
+                for item in items:
+                    ev_obj = ctx.event_ctx.repository.get_by_id(item.get("event_id", ""))
+                    if ev_obj is not None:
+                        item["event"] = serialize_event(ev_obj)
         return status, collab_payload
 
     try:
@@ -699,6 +743,15 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 return
             st = os.stat(full_path)
             sig = (st.st_mtime, st.st_size)
+            etag = f'"{int(st.st_mtime_ns)}-{st.st_size}"'
+            if_none_match = (self.headers.get("If-None-Match") or "").strip()
+            if if_none_match == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             with static_cache_lock:
                 cached = static_cache.get(rel_path)
                 if cached is not None and cached[0] == sig:
@@ -712,6 +765,8 @@ def create_request_handler(ctx: UserAccountsAppContext):
             body_bytes = compressed if use_gzip else raw
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
