@@ -3,6 +3,7 @@ Lightweight Supabase PostgREST HTTPS client using Python's standard library only
 Zero external pip dependencies; supports full CRUD and upsert over HTTPS.
 """
 
+import gzip
 import http.client
 import json
 import os
@@ -117,6 +118,7 @@ class SupabaseRestClient:
 
         req_headers = dict(headers)
         req_headers.setdefault("Connection", "keep-alive")
+        req_headers.setdefault("Accept-Encoding", "gzip")
 
         last_err: Optional[Exception] = None
         for attempt in range(2):
@@ -125,6 +127,8 @@ class SupabaseRestClient:
                 conn.request(method, path, body=body, headers=req_headers)
                 resp = conn.getresponse()
                 raw = resp.read()
+                if raw and (resp.getheader("Content-Encoding") or "").lower() == "gzip":
+                    raw = gzip.decompress(raw)
                 status = resp.status
                 if status >= 400:
                     detail = raw.decode("utf-8", errors="ignore")[:300]
@@ -192,9 +196,15 @@ class SupabaseRestClient:
         table: str,
         row: Dict[str, Any],
         on_conflict: Optional[str] = None,
+        return_representation: bool = True,
     ) -> List[Dict[str, Any]]:
         params = {"on_conflict": on_conflict} if on_conflict else None
-        headers = self._headers({"Prefer": "resolution=merge-duplicates,return=representation"})
+        prefer = (
+            "resolution=merge-duplicates,return=representation"
+            if return_representation
+            else "resolution=merge-duplicates,return=minimal"
+        )
+        headers = self._headers({"Prefer": prefer})
         body = json.dumps(row, ensure_ascii=False).encode("utf-8")
         _, raw = self._transport("POST", self._build_url(table, params), headers, body, self.timeout_seconds)
         return json.loads(raw.decode("utf-8")) if raw else []
@@ -204,8 +214,10 @@ class SupabaseRestClient:
         table: str,
         filters: Dict[str, str],
         changes: Dict[str, Any],
+        return_representation: bool = True,
     ) -> List[Dict[str, Any]]:
-        headers = self._headers({"Prefer": "return=representation"})
+        prefer = "return=representation" if return_representation else "return=minimal"
+        headers = self._headers({"Prefer": prefer})
         body = json.dumps(changes, ensure_ascii=False).encode("utf-8")
         _, raw = self._transport("PATCH", self._build_url(table, filters), headers, body, self.timeout_seconds)
         return json.loads(raw.decode("utf-8")) if raw else []
