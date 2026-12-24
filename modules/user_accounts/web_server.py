@@ -360,6 +360,40 @@ class UserAccountsAppContext:
             "open_tasks": task_summary["todo"] + task_summary["in_progress"],
         }
 
+    def cascade_delete_event_data(self, event_id: str) -> None:
+        """Removes all dependent module records (vendors, guests, tasks, collaborators, AI history) for a deleted event."""
+        clean_id = (event_id or "").strip()
+        if not clean_id:
+            return
+        self.vendor_ctx.repository.delete_by_event(clean_id)
+        self.guest_ctx.repository.delete_by_event(clean_id)
+        self.task_ctx.repository.delete_by_event(clean_id)
+        self.collab_ctx.repository.delete_by_event(clean_id)
+        self.ai_ctx.repository.clear_by_event(clean_id)
+        self.invalidate_access_cache(event_id=clean_id)
+
+    def cascade_delete_user_data(self, user_email: str) -> None:
+        """Deletes all events owned by a deleted user (with cascading children) and removes shared collaborator links."""
+        clean_email = (user_email or "").strip().lower()
+        if not clean_email:
+            return
+        owned_events = self.event_ctx.repository.list_by_organizer(clean_email)
+        for ev in owned_events:
+            self.cascade_delete_event_data(ev.event_id)
+            self.event_ctx.repository.delete_event(ev.event_id)
+        self.collab_ctx.repository.delete_by_collaborator_email(clean_email)
+        self.invalidate_access_cache()
+
+    def sync_user_email_change(self, old_email: str, new_email: str) -> None:
+        """Keeps event ownership and collaboration links in sync when a user changes their email address."""
+        old_clean = (old_email or "").strip().lower()
+        new_clean = (new_email or "").strip().lower()
+        if not old_clean or not new_clean or old_clean == new_clean:
+            return
+        self.event_ctx.repository.reassign_organizer(old_clean, new_clean)
+        self.collab_ctx.repository.update_email_references(old_clean, new_clean)
+        self.invalidate_access_cache()
+
     def invalidate_access_cache(self, event_id: Optional[str] = None) -> None:
         with self._access_cache_lock:
             if event_id:
@@ -402,6 +436,17 @@ class UserAccountsAppContext:
         return level
 
 
+def is_dev_outbox_enabled() -> bool:
+    """
+    Controls whether the in-memory developer email outbox (/api/auth/dev-emails and
+    latest_email response fields) is exposed. Enabled by default for local demos and
+    automated E2E tests; set EVENTO_DEV_OUTBOX=false in production deployments.
+    """
+    return os.environ.get("EVENTO_DEV_OUTBOX", "true").strip().lower() not in (
+        "0", "false", "no", "off"
+    )
+
+
 def handle_api_request(
     ctx: UserAccountsAppContext,
     method: str,
@@ -433,11 +478,13 @@ def handle_api_request(
         # Allow collaborators to view or (if co_organizer) edit a shared event via the unified gateway
         req_event_id = q_params.get("event_id") or body.get("event_id")
         req_organizer = (q_params.get("organizer_id") or body.get("organizer_id") or "").strip().lower()
+        detail_access_level = "owner"
         if req_event_id and req_organizer:
             ev_obj = ctx.event_ctx.repository.get_by_id(req_event_id)
             if ev_obj is not None and ev_obj.organizer_id.lower() != req_organizer:
                 collab_rec = ctx.collab_ctx.repository.get_by_event_and_email(req_event_id, req_organizer)
                 if collab_rec is not None:
+                    detail_access_level = "co_organizer" if collab_rec.role == "co_organizer" else "viewer"
                     if path == "/api/events/detail" and method == "GET":
                         q_params = dict(q_params)
                         q_params["organizer_id"] = ev_obj.organizer_id
@@ -446,8 +493,14 @@ def handle_api_request(
                         body["organizer_id"] = ev_obj.organizer_id
 
         status, ev_payload = handle_events_api_request(ctx.event_ctx, method, path, q_params, body)
+        if path == "/api/events/detail" and method == "GET" and status == HTTPStatus.OK and "event" in ev_payload:
+            ev_payload["access_level"] = detail_access_level
         if method == "POST" and path in ("/api/events/create", "/api/events/update", "/api/events/delete"):
-            ctx.invalidate_access_cache(event_id=req_event_id or (ev_payload.get("event") or {}).get("event_id"))
+            target_event_id = req_event_id or (ev_payload.get("event") or {}).get("event_id")
+            if path == "/api/events/delete" and status == HTTPStatus.OK and target_event_id:
+                ctx.cascade_delete_event_data(target_event_id)
+            else:
+                ctx.invalidate_access_cache(event_id=target_event_id)
         return status, ev_payload
 
     # Delegate /api/vendors/* to Module 4 (Vendor Management) – requires a logged-in user
@@ -590,7 +643,7 @@ def handle_api_request(
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "קוד אימות בן 6 ספרות נשלח לכתובת האימייל שלך.",
-                "latest_email": ctx.sent_emails[-1] if ctx.sent_emails else None,
+                "latest_email": (ctx.sent_emails[-1] if ctx.sent_emails else None) if is_dev_outbox_enabled() else None,
             }
 
         if method == "POST" and path == "/api/auth/forgot-password/reset":
@@ -629,7 +682,7 @@ def handle_api_request(
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": f"קוד אישור נשלח למייל {user.email}.",
-                "latest_email": ctx.sent_emails[-1] if ctx.sent_emails else None,
+                "latest_email": (ctx.sent_emails[-1] if ctx.sent_emails else None) if is_dev_outbox_enabled() else None,
             }
 
         # Step 1b of changing email/password: Verify the 6-digit code before navigating to the clean input page
@@ -647,11 +700,13 @@ def handle_api_request(
         # Step 2 (Clean Page - Email): Change email using verified code
         if method == "POST" and path == "/api/auth/credentials/change-email":
             user = ctx.get_cached_authenticated_user(token)
+            old_email = user.email
             updated_user = ctx.credential_service.change_email(
                 user_id=user.user_id,
                 code=body.get("code", ""),
                 new_email=body.get("new_email", ""),
             )
+            ctx.sync_user_email_change(old_email, updated_user.email)
             ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
@@ -677,10 +732,12 @@ def handle_api_request(
 
         if method == "POST" and path == "/api/auth/credentials/delete-account":
             user = ctx.get_cached_authenticated_user(token)
+            deleted_email = user.email
             ctx.credential_service.delete_account(
                 user_id=user.user_id,
                 code=body.get("code", ""),
             )
+            ctx.cascade_delete_user_data(deleted_email)
             ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
@@ -688,6 +745,11 @@ def handle_api_request(
             }
 
         if method == "GET" and path == "/api/auth/dev-emails":
+            if not is_dev_outbox_enabled():
+                return HTTPStatus.FORBIDDEN, {
+                    "ok": False,
+                    "error": "תיבת המיילים לפיתוח מושבתת במצב ייצור.",
+                }
             return HTTPStatus.OK, {
                 "ok": True,
                 "emails": list(reversed(ctx.sent_emails[-10:])),
