@@ -190,6 +190,14 @@ class SupabaseEventRepository(EventRepository):
         deleted = self.client.delete("events", {"event_id": f"eq.{event_id}"})
         return len(deleted) > 0
 
+    def reassign_organizer(self, old_email: str, new_email: str) -> int:
+        rows = self.client.patch(
+            "events",
+            {"organizer_id": f"eq.{old_email.strip().lower()}"},
+            {"organizer_id": new_email.strip().lower()},
+        )
+        return len(rows)
+
 
 class SupabaseCollaborationRepository(CollaborationRepository):
     def __init__(self, client: SupabaseRestClient) -> None:
@@ -260,6 +268,24 @@ class SupabaseCollaborationRepository(CollaborationRepository):
         )
         return len(deleted) > 0
 
+    def delete_by_event(self, event_id: str) -> int:
+        deleted = self.client.delete("event_collaborators", {"event_id": f"eq.{event_id.strip()}"})
+        return len(deleted)
+
+    def delete_by_collaborator_email(self, collaborator_email: str) -> int:
+        deleted = self.client.delete(
+            "event_collaborators",
+            {"collaborator_email": f"eq.{collaborator_email.strip().lower()}"},
+        )
+        return len(deleted)
+
+    def update_email_references(self, old_email: str, new_email: str) -> int:
+        old_clean = old_email.strip().lower()
+        new_clean = new_email.strip().lower()
+        r1 = self.client.patch("event_collaborators", {"owner_organizer_id": f"eq.{old_clean}"}, {"owner_organizer_id": new_clean})
+        r2 = self.client.patch("event_collaborators", {"collaborator_email": f"eq.{old_clean}"}, {"collaborator_email": new_clean})
+        return len(r1) + len(r2)
+
 
 class SupabaseVendorRepository(VendorRepository):
     def __init__(self, client: SupabaseRestClient) -> None:
@@ -321,6 +347,10 @@ class SupabaseVendorRepository(VendorRepository):
     def delete_vendor(self, vendor_id: str) -> bool:
         deleted = self.client.delete("vendors", {"vendor_id": f"eq.{vendor_id}"})
         return len(deleted) > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        deleted = self.client.delete("vendors", {"event_id": f"eq.{event_id}"})
+        return len(deleted)
 
 
 class SupabaseAIRepository(AIRepository):
@@ -447,6 +477,10 @@ class SupabaseGuestRepository(GuestRepository):
         deleted = self.client.delete("guests", {"guest_id": f"eq.{guest_id}"})
         return len(deleted) > 0
 
+    def delete_by_event(self, event_id: str) -> int:
+        deleted = self.client.delete("guests", {"event_id": f"eq.{event_id}"})
+        return len(deleted)
+
 
 class SupabaseTaskRepository(TaskRepository):
     def __init__(self, client: SupabaseRestClient) -> None:
@@ -504,3 +538,7 @@ class SupabaseTaskRepository(TaskRepository):
     def delete_task(self, task_id: str) -> bool:
         deleted = self.client.delete("event_tasks", {"task_id": f"eq.{task_id}"})
         return len(deleted) > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        deleted = self.client.delete("event_tasks", {"event_id": f"eq.{event_id}"})
+        return len(deleted)
