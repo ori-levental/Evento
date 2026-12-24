@@ -141,7 +141,7 @@ class TestSupabaseCloudDB(unittest.TestCase):
 
         st, _ = handle_api_request(
             ctx, "POST", "/api/vendors/create",
-            {"event_id": event_id, "name": "אולם הענן", "category": "Venue", "phone": "050-1112233", "quoted_price": 20000},
+            {"event_id": event_id, "name": "אולם הענן", "category": "Venue", "phone": "050-1112233", "quoted_price": 20000, "is_selected": True},
             auth_token=token,
         )
         self.assertEqual(st, HTTPStatus.CREATED)

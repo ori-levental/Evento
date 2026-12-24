@@ -79,6 +79,7 @@ class TestAIAssistantUnifiedAPI(unittest.TestCase):
                 "quoted_price": 8000,
                 "deposit": 2000,
                 "payment_status": "deposit_paid",
+                "is_selected": True,
             },
             auth_token=self.owner_token,
         )
