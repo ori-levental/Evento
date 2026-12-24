@@ -62,6 +62,7 @@ class VendorManagementService:
     def add_vendor(self, event_id: str, user_id: str, **fields: Any) -> Vendor:
         self._require(event_id, user_id, "edit")
         data = self._normalized(fields)
+        is_selected = data.pop("is_selected")
         price, deposit = validate_vendor_data(**data)
         now = datetime.utcnow()
         vendor = Vendor(
@@ -76,6 +77,7 @@ class VendorManagementService:
             quoted_price=price,
             deposit=deposit,
             payment_status=data["payment_status"],
+            is_selected=is_selected,
             created_at=now,
             updated_at=now,
         )
@@ -87,10 +89,11 @@ class VendorManagementService:
             "name": vendor.name, "category": vendor.category, "phone": vendor.phone,
             "email": vendor.email, "notes": vendor.notes,
             "quoted_price": vendor.quoted_price, "deposit": vendor.deposit,
-            "payment_status": vendor.payment_status,
+            "payment_status": vendor.payment_status, "is_selected": vendor.is_selected,
         }
         merged.update({k: v for k, v in changes.items() if k in merged and v is not None})
         data = self._normalized(merged)
+        is_selected = data.pop("is_selected")
         price, deposit = validate_vendor_data(**data)
         vendor.name = data["name"].strip()
         vendor.category = data["category"]
@@ -100,6 +103,7 @@ class VendorManagementService:
         vendor.quoted_price = price
         vendor.deposit = deposit
         vendor.payment_status = data["payment_status"]
+        vendor.is_selected = is_selected
         vendor.updated_at = datetime.utcnow()
         return self.repository.save_vendor(vendor)
 
@@ -116,16 +120,28 @@ class VendorManagementService:
 
     @staticmethod
     def summary(vendors: List[Vendor]) -> Dict[str, Any]:
-        """Budget summary for a list of vendors (shown in the UI header)."""
-        total = round(sum(v.quoted_price for v in vendors), 2)
-        paid = round(sum(v.amount_paid for v in vendors), 2)
+        """Budget summary for a list of vendors (only selected vendors count toward costs)."""
+        selected = [v for v in vendors if v.is_selected]
+        total = round(sum(v.quoted_price for v in selected), 2)
+        paid = round(sum(v.amount_paid for v in selected), 2)
         return {
             "vendor_count": len(vendors),
+            "selected_count": len(selected),
             "total_quoted": total,
             "total_paid": paid,
             "balance_due": round(total - paid, 2),
-            "by_status": {s: sum(1 for v in vendors if v.payment_status == s) for s in PAYMENT_STATUSES},
+            "by_status": {s: sum(1 for v in selected if v.payment_status == s) for s in PAYMENT_STATUSES},
         }
+
+    @staticmethod
+    def _parse_bool(raw: Any) -> bool:
+        if isinstance(raw, bool):
+            return raw
+        if isinstance(raw, (int, float)):
+            return raw != 0
+        if isinstance(raw, str):
+            return raw.strip().lower() in ("1", "true", "yes", "on")
+        return False
 
     @staticmethod
     def _normalized(fields: Dict[str, Any]) -> Dict[str, Any]:
@@ -138,4 +154,5 @@ class VendorManagementService:
             "quoted_price": fields.get("quoted_price", 0),
             "deposit": fields.get("deposit", 0),
             "payment_status": str(fields.get("payment_status") or "not_paid"),
+            "is_selected": VendorManagementService._parse_bool(fields.get("is_selected", False)),
         }

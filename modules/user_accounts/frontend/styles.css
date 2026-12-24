@@ -585,6 +585,108 @@ body:not(.auth-active) .brand-header {
 .status-deposit_paid { background: var(--amber-soft); color: var(--amber); }
 .status-not_paid { background: var(--terracotta-soft); color: var(--terracotta); }
 
+.guest-split-controls {
+    flex-wrap: wrap;
+    gap: 10px;
+}
+.guest-split-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.split-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 700;
+    margin: 0;
+}
+.split-attending { background: var(--sage-soft); color: var(--sage); }
+.split-maybe { background: var(--amber-soft); color: var(--amber); }
+.split-declined { background: var(--terracotta-soft); color: var(--terracotta); }
+.guest-split-inline input.guest-split-input {
+    width: 52px;
+    min-width: 52px;
+    padding: 3px 4px;
+    border: 1px solid rgba(18, 24, 43, 0.14);
+    border-radius: 8px;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.84rem;
+    font-weight: 700;
+    text-align: center;
+    box-shadow: none;
+}
+.guest-split-inline input.guest-split-input:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+}
+.guest-split-inline.is-over-quota input.guest-split-input {
+    border-color: var(--danger);
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+.guest-split-save:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    transform: none;
+    box-shadow: none;
+}
+
+.vendor-checkbox-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    font-weight: 600;
+    color: var(--ink);
+}
+.vendor-checkbox-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin: 0;
+    accent-color: var(--sage);
+    cursor: pointer;
+}
+.vendor-select-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+    background: var(--cream);
+    color: var(--muted);
+    border: 1px solid rgba(18, 24, 43, 0.14);
+    margin: 0 0 0 6px;
+    transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+}
+.vendor-select-pill input.vendor-select-checkbox {
+    width: 14px;
+    height: 14px;
+    margin: 0;
+    accent-color: var(--sage);
+    cursor: pointer;
+}
+.vendor-select-pill.is-selected {
+    background: var(--sage-soft);
+    color: var(--sage);
+    border-color: rgba(46, 125, 98, 0.35);
+}
+.vendor-row.vendor-is-selected {
+    box-shadow: inset -4px 0 0 var(--sage), 0 12px 26px -22px rgba(18, 24, 43, 0.22);
+}
+.vendor-row.vendor-candidate .vendor-money {
+    opacity: 0.72;
+}
+
 /* Warm Conversational AI Chat */
 .ai-section {
     background: var(--paper);

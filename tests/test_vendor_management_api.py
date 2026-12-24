@@ -73,8 +73,20 @@ class TestVendorManagementUnifiedAPI(unittest.TestCase):
 
         status, res = self._call("GET", "/api/vendors", self.owner, query={"event_id": self.event_id})
         self.assertEqual(status, HTTPStatus.OK)
-        self.assertEqual(res["summary"]["total_paid"], 5000.0)
+        self.assertEqual(res["summary"]["total_paid"], 0.0)
+        self.assertEqual(res["summary"]["total_quoted"], 0.0)
         self.assertEqual(len(res["vendors"]), 1)
+
+        # Select the vendor -> now its costs count in the budget summary
+        status, res = self._call("POST", "/api/vendors/update", self.owner,
+                                 body={"vendor_id": vendor_id, "is_selected": True})
+        self.assertEqual(status, HTTPStatus.OK)
+        self.assertTrue(res["vendor"]["is_selected"])
+
+        status, res = self._call("GET", "/api/vendors", self.owner, query={"event_id": self.event_id})
+        self.assertEqual(status, HTTPStatus.OK)
+        self.assertEqual(res["summary"]["total_paid"], 5000.0)
+        self.assertEqual(res["summary"]["total_quoted"], 30000.0)
 
         status, _ = self._call("POST", "/api/vendors/delete", self.owner, body={"vendor_id": vendor_id})
         self.assertEqual(status, HTTPStatus.OK)
@@ -98,9 +110,14 @@ class TestVendorManagementUnifiedAPI(unittest.TestCase):
         self.assertEqual(status, HTTPStatus.UNAUTHORIZED)
 
     def test_validation_errors_return_400(self) -> None:
-        status, res = self._create_vendor(self.owner, name="", phone="", email="")
+        status, res = self._create_vendor(self.owner, name="", category="InvalidCat")
         self.assertEqual(status, HTTPStatus.BAD_REQUEST)
         self.assertGreaterEqual(len(res["errors"]), 2)
+
+    def test_create_vendor_without_contact_succeeds(self) -> None:
+        status, res = self._create_vendor(self.owner, name="Quote Vendor", phone="", email="")
+        self.assertEqual(status, HTTPStatus.CREATED)
+        self.assertFalse(res["vendor"]["is_selected"])
 
     def test_category_filter(self) -> None:
         self._create_vendor(self.owner, name="Hall", category="Venue")

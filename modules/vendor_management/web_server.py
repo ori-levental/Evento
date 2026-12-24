@@ -34,6 +34,7 @@ def serialize_vendor(v: Vendor) -> Dict[str, Any]:
         "quoted_price": v.quoted_price,
         "deposit": v.deposit,
         "payment_status": v.payment_status,
+        "is_selected": v.is_selected,
         "amount_paid": v.amount_paid,
         "balance_due": v.balance_due,
         "created_at": v.created_at.isoformat(),
@@ -51,7 +52,7 @@ class VendorManagementAppContext:
         self.service = VendorManagementService(self.repository, access_checker)
 
 
-_FIELDS = ("name", "category", "phone", "email", "notes", "quoted_price", "deposit", "payment_status")
+_FIELDS = ("name", "category", "phone", "email", "notes", "quoted_price", "deposit", "payment_status", "is_selected")
 
 
 def handle_api_request(

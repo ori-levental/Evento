@@ -64,9 +64,11 @@ CREATE TABLE IF NOT EXISTS vendors (
     quoted_price DOUBLE PRECISION NOT NULL DEFAULT 0,
     deposit DOUBLE PRECISION NOT NULL DEFAULT 0,
     payment_status TEXT NOT NULL DEFAULT 'not_paid',
+    is_selected BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+ALTER TABLE vendors ADD COLUMN IF NOT EXISTS is_selected BOOLEAN NOT NULL DEFAULT FALSE;
 CREATE INDEX IF NOT EXISTS idx_vendors_event ON vendors (event_id, category);
 
 CREATE TABLE IF NOT EXISTS ai_messages (
