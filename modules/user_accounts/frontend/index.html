@@ -25,10 +25,6 @@
             </button>
 
             <div class="top-brand" onclick="switchMainModule('events')" title="EVENTO">EVENTO<span>.</span></div>
-
-            <button type="button" id="nav-btn-events" class="nav-btn active top-events-pill" onclick="switchMainModule('events')">
-                האירועים שלי
-            </button>
         </nav>
 
         <div id="alert-box" class="alert hidden"></div>
@@ -809,6 +805,7 @@
 
     <!-- Floating bottom navigation dock inside an opened event -->
     <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט באירוע">
+        <button type="button" data-dock="events" onclick="showEventsDashboard()">האירועים שלי</button>
         <button type="button" data-dock="vendors" onclick="scrollToEventSection('vendors-section', this)">ספקים</button>
         <button type="button" data-dock="guests" onclick="scrollToEventSection('guests-section', this)">אורחים</button>
         <button type="button" data-dock="tasks" onclick="scrollToEventSection('tasks-section', this)">משימות</button>

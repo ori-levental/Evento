@@ -708,6 +708,31 @@ body:not(.auth-active) .brand-header {
     background: var(--cream);
     color: var(--muted);
 }
+.btn-whatsapp {
+    background: var(--sage-soft);
+    color: var(--sage);
+    box-shadow: none;
+}
+.btn-whatsapp:hover {
+    background: var(--sage);
+    color: #fff;
+    transform: translateY(-2px);
+}
+.guest-actions {
+    gap: 12px;
+}
+.guest-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.guest-actions-divider {
+    width: 1px;
+    height: 22px;
+    background: rgba(18, 24, 43, 0.14);
+    flex-shrink: 0;
+}
 
 /* Warm Conversational AI Chat */
 .ai-section {
@@ -1876,20 +1901,6 @@ body:not(.auth-active) #top-navbar.top-navbar.card {
 
 .top-brand:hover {
     transform: scale(1.04);
-}
-
-body:not(.auth-active) #top-navbar .top-events-pill {
-    justify-self: end; /* Left side in RTL */
-    background: var(--cobalt);
-    color: #fff;
-    box-shadow: 0 10px 22px -10px rgba(11, 44, 153, 0.52);
-    padding: 10px 20px;
-}
-
-body:not(.auth-active) #top-navbar .top-events-pill:hover {
-    background: #071952;
-    color: #fff;
-    transform: translateY(-2px);
 }
 
 /* Dashed "יצירת אירוע חדש" organic card inside #events-grid */
