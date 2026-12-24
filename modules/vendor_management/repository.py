@@ -46,7 +46,7 @@ class SQLiteVendorRepository(VendorRepository):
 
     COLUMNS = (
         "vendor_id, event_id, created_by, name, category, phone, email, notes, "
-        "quoted_price, deposit, payment_status, created_at, updated_at"
+        "quoted_price, deposit, payment_status, is_selected, created_at, updated_at"
     )
 
     def __init__(self, db_path: str = ":memory:") -> None:
@@ -71,11 +71,15 @@ class SQLiteVendorRepository(VendorRepository):
                     quoted_price REAL NOT NULL DEFAULT 0,
                     deposit REAL NOT NULL DEFAULT 0,
                     payment_status TEXT NOT NULL DEFAULT 'not_paid',
+                    is_selected INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
                 """
             )
+            existing_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(vendors)").fetchall()}
+            if "is_selected" not in existing_cols:
+                self.conn.execute("ALTER TABLE vendors ADD COLUMN is_selected INTEGER NOT NULL DEFAULT 0")
             self.conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_vendors_event ON vendors (event_id, category)"
             )
@@ -84,13 +88,13 @@ class SQLiteVendorRepository(VendorRepository):
         with self._lock, self.conn:
             self.conn.execute(
                 f"INSERT OR REPLACE INTO vendors ({self.COLUMNS}) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     vendor.vendor_id, vendor.event_id, vendor.created_by,
                     vendor.name, vendor.category, vendor.phone, vendor.email,
                     vendor.notes, vendor.quoted_price, vendor.deposit,
-                    vendor.payment_status, vendor.created_at.isoformat(),
-                    vendor.updated_at.isoformat(),
+                    vendor.payment_status, 1 if vendor.is_selected else 0,
+                    vendor.created_at.isoformat(), vendor.updated_at.isoformat(),
                 ),
             )
         return vendor
@@ -102,8 +106,9 @@ class SQLiteVendorRepository(VendorRepository):
             category=row[4], phone=row[5], email=row[6], notes=row[7],
             quoted_price=float(row[8]), deposit=float(row[9]),
             payment_status=row[10],
-            created_at=datetime.fromisoformat(row[11]),
-            updated_at=datetime.fromisoformat(row[12]),
+            is_selected=bool(row[11]),
+            created_at=datetime.fromisoformat(row[12]),
+            updated_at=datetime.fromisoformat(row[13]),
         )
 
     def get_by_id(self, vendor_id: str) -> Optional[Vendor]:
