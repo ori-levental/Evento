@@ -24,12 +24,12 @@
 3. **`modules/event_collaboration/` – Event Collaboration (Epic #10)**
    - Share events with registered collaborators as `co_organizer` (edit access) or `viewer` (read-only), with automated email notifications and access control checks.
 4. **`modules/vendor_management/` – Vendor & Payment Tracking (Epic #467)**
-   - Manage event vendors by category (`Venue`, `Catering`, `Photography`, `Music`, `Decoration`, `Other`), track quotes, deposits, payment statuses (`not_paid` / `deposit_paid` / `fully_paid`), and live budget summaries.
+   - Manage event vendors by category (`Venue`, `Catering`, `Photography`, `Music`, `Decoration`, `Other`), collect optional-contact quotes, select chosen vendors (`is_selected`) to include in live budget totals, and track deposits and payment statuses (`not_paid` / `deposit_paid` / `fully_paid`).
 5. **`modules/ai_assistant/` – Context-Aware AI Planning Assistant (Epics #31 & #116, Feature #437, US #438)**
    - Live **Google Gemini REST API** integration (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) with automatic fallback to an offline `ContextAwareRuleEngine`.
    - Enforces **3 protection layers**: local off-topic & prompt-injection filtering (0 LLM tokens spent), strict **Read-Only** advisory guardrails + history scrubbing, and per-user sliding-window rate limiting (`HTTP 429`).
 6. **`modules/guest_management/` – Guest List, Excel/CSV Import & Split-Party RSVP Portal (Epics #1 & #21)**
-   - Guest CRUD, duplicate contact protection, debounced live search/status filtering, capacity overflow alerts, zero-dependency **Excel (`.xlsx`) & CSV import/export**, and a **Public Guest RSVP Portal** (`/?rsvp=<token>`) requiring no login with per-invitation `max_guests` (finite or unlimited) and split `attending` / `maybe` / `declined` counts.
+   - Guest CRUD, inline split-party RSVP editing, duplicate contact protection, debounced live search/status filtering, capacity overflow alerts, zero-dependency **Excel (`.xlsx`) & CSV import/export**, and a **Public Guest RSVP Portal** (`/?rsvp=<token>`) requiring no login with per-invitation `max_guests` (finite or unlimited) and split `attending` / `maybe` / `declined` counts.
 7. **`modules/task_management/` – Event Task Management (Epic #11)**
    - Create, prioritize (`low` / `medium` / `high`), filter, and track event tasks (`todo` / `in_progress` / `done`) with live completion percentage.
 
@@ -76,7 +76,7 @@ The platform enforces **Zero Backend Coupling**: none of the 7 domain modules im
 * **Cloud Database:** Supabase (PostgreSQL via PostgREST HTTPS API) / Local SQLite fallback
 * **AI Engine:** Google Gemini REST API (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) + offline Context-Aware Rule Engine
 * **Containerization & CI:** Docker, Docker Compose, GitHub Actions, GitGuardian
-* **Testing:** `unittest` (61 Unit & API tests) + Playwright (10 System / Integration E2E browser tests)
+* **Testing:** `unittest` (62 Unit & API tests) + Playwright (10 System / Integration E2E browser tests)
 
 ---
 
@@ -100,7 +100,7 @@ Enento/
 │   ├── task_management/           # Module 7 – Event tasks & completion tracking
 │   └── supabase_db/               # Cloud DB PostgREST client & 7 repo adapters
 ├── tests/
-│   ├── test_*.py                  # 61 automated Unit & API tests (zero network)
+│   ├── test_*.py                  # 62 automated Unit & API tests (zero network)
 │   └── e2e/                       # 10 Stage 5 Playwright E2E tests + runner
 │       ├── test_01_*.py .. test_10_*.py
 │       └── run_all_e2e_tests.py
@@ -166,7 +166,7 @@ All integrations below are optional and configured solely in your local `.env` f
 
 ## Running Tests (Docker Compose & Local)
 
-### 1. Unit & API Tests via Docker Compose (61 Tests)
+### 1. Unit & API Tests via Docker Compose (62 Tests)
 ```powershell
 docker compose --profile test run --build --rm tests
 ```
@@ -203,7 +203,7 @@ Test suites included:
 
 ## CI/CD & Git Workflow
 * **GitHub Actions (`.github/workflows/ci.yml`):** Every Pull Request to `master` automatically executes:
-  1. All **61 Unit & API tests** on Python 3.12 with a coverage report.
+  1. All **62 Unit & API tests** on Python 3.12 with a coverage report.
   2. Full **Docker Compose build**, Nginx smoke test, in-container unit test suite, and all **10 Playwright Stage 5 E2E tests**.
   3. **GitGuardian** secret scanning.
 * **Branching & Azure Boards Policy:** No direct pushes to `master`. Every task is developed on a dedicated branch (`feature/*`, `fix/*`, `perf/*`, `docs/*`), commits and PRs reference Azure DevOps Work Items (`AB#<id>`, `Fixes AB#<id>`), and merges require passing CI.
