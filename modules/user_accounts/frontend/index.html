@@ -482,21 +482,22 @@
                             <input type="tel" id="guest-phone" placeholder="052-1234567">
                         </div>
                         <div class="form-group">
-                            <label for="guest-status">סטטוס RSVP</label>
-                            <select id="guest-status">
-                                <option value="pending">ממתין</option>
-                                <option value="attending">מגיע</option>
-                                <option value="maybe">לא יודע / אולי</option>
-                                <option value="declined">לא מגיע</option>
-                            </select>
+                            <label for="guest-max-guests">מקסימום נפשות</label>
+                            <input type="number" id="guest-max-guests" min="1" placeholder="ללא הגבלה">
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label for="guest-attending-count">מגיעים</label>
+                            <input type="number" id="guest-attending-count" min="0" value="0">
                         </div>
                         <div class="form-group">
-                            <label for="guest-max-guests">מקסימום נפשות (ריק = ∞)</label>
-                            <input type="number" id="guest-max-guests" min="1" placeholder="ללא הגבלה (∞)">
+                            <label for="guest-maybe-count">לא יודעים</label>
+                            <input type="number" id="guest-maybe-count" min="0" value="0">
                         </div>
                         <div class="form-group">
-                            <label for="guest-plus-ones">מלווים (Plus Ones)</label>
-                            <input type="number" id="guest-plus-ones" min="0" max="10" value="0">
+                            <label for="guest-declined-count">לא מגיעים</label>
+                            <input type="number" id="guest-declined-count" min="0" value="0">
                         </div>
                     </div>
                     <div class="form-group">
