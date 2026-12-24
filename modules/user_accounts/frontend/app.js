@@ -766,26 +766,32 @@ async function loadVendors() {
     const days = daysUntilCurrentEvent();
     const urgent = days !== null && days >= 0 && days <= 7;
     container.innerHTML = cachedVendors.map((v) => {
+        const isSelected = Boolean(v.is_selected);
         const owes = v.balance_due > 0;
-        const warn = urgent && owes;
+        const warn = urgent && isSelected && owes;
         const contact = [v.phone, v.email].filter(Boolean).map(escapeHtml).join(" · ");
+        const readOnly = isReadOnlyViewer();
         return `
-        <div class="vendor-row ${warn ? "vendor-urgent" : ""}">
+        <div class="vendor-row ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"}" data-vendor-id="${v.vendor_id}">
             <div class="vendor-main">
+                <label class="vendor-select-pill ${isSelected ? "is-selected" : ""}" title="${isSelected ? "ספק נבחר — נכלל בחישוב העלויות" : "הצעת מחיר בלבד — סמן כדי לבחור ולהכניס לתקציב"}">
+                    <input type="checkbox" class="vendor-select-checkbox" ${isSelected ? "checked" : ""} ${readOnly ? "disabled" : ""} onchange="toggleVendorSelected('${v.vendor_id}', this.checked)">
+                    <span>${isSelected ? "✓ נבחר" : "בחר לתקציב"}</span>
+                </label>
                 <span class="role-pill">${escapeHtml(VENDOR_CATEGORY_LABELS[v.category] || v.category)}</span>
                 <strong>${escapeHtml(v.name)}</strong>
-                <span class="muted-text">${contact}</span>
+                ${contact ? `<span class="muted-text">${contact}</span>` : ""}
                 ${v.notes ? `<span class="muted-text vendor-notes">${escapeHtml(v.notes)}</span>` : ""}
                 ${warn ? `<span class="vendor-warning">⚠️ נותרו ${days} ימים לאירוע ויש יתרה פתוחה</span>` : ""}
             </div>
             <div class="vendor-money">
                 <span>הצעה: <strong>${formatShekels(v.quoted_price)}</strong></span>
                 <span>יתרה: <strong class="${owes ? "balance" : "paid"}">${formatShekels(v.balance_due)}</strong></span>
-                <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום" ${isReadOnlyViewer() ? "disabled" : ""}>
+                <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום" ${readOnly ? "disabled" : ""}>
                     ${Object.entries(PAYMENT_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === v.payment_status ? "selected" : ""}>${label}</option>`).join("")}
                 </select>
             </div>
-            ${isReadOnlyViewer() ? "" : `
+            ${readOnly ? "" : `
             <div class="vendor-actions">
                 <button type="button" class="btn btn-outline btn-sm" onclick="openVendorForm('${v.vendor_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteVendor('${v.vendor_id}')">מחק</button>
@@ -805,6 +811,8 @@ function openVendorForm(vendorId = "") {
     document.getElementById("vendor-deposit").value = v && v.deposit ? v.deposit : "";
     document.getElementById("vendor-status").value = v ? v.payment_status : "not_paid";
     document.getElementById("vendor-notes").value = v ? v.notes : "";
+    const selectedCb = document.getElementById("vendor-selected");
+    if (selectedCb) selectedCb.checked = v ? Boolean(v.is_selected) : false;
     document.getElementById("vendor-save-btn").textContent = v ? "עדכן ספק" : "שמור ספק";
     document.getElementById("vendor-form").classList.remove("hidden");
     document.getElementById("vendor-name").focus();
@@ -829,6 +837,7 @@ async function handleSaveVendor(event) {
         deposit: document.getElementById("vendor-deposit").value || 0,
         payment_status: document.getElementById("vendor-status").value,
         notes: document.getElementById("vendor-notes").value,
+        is_selected: Boolean(document.getElementById("vendor-selected")?.checked),
     };
     let endpoint = "/api/vendors/create";
     if (vendorId) {
@@ -849,6 +858,15 @@ async function handleSaveVendor(event) {
 
 async function updateVendorStatus(vendorId, status) {
     const { data } = await apiRequest("/api/vendors/update", "POST", { vendor_id: vendorId, payment_status: status });
+    if (!data.ok) showAlert(data.error, "error");
+    await loadVendors();
+}
+
+async function toggleVendorSelected(vendorId, isSelected) {
+    const { data } = await apiRequest("/api/vendors/update", "POST", {
+        vendor_id: vendorId,
+        is_selected: Boolean(isSelected),
+    });
     if (!data.ok) showAlert(data.error, "error");
     await loadVendors();
 }
@@ -907,7 +925,6 @@ async function loadGuests() {
     cachedGuests = data.guests || [];
     const s = data.summary;
     document.getElementById("gs-total").textContent = s.total_guests;
-    document.getElementById("gs-attending").textContent = s.attending;
     document.getElementById("gs-pending").textContent = s.pending;
     document.getElementById("gs-headcount").textContent = s.confirmed_headcount;
 
@@ -930,25 +947,42 @@ async function loadGuests() {
     container.innerHTML = cachedGuests.map((g) => {
         const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
         const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "ללא הגבלה";
-        const splitSummary = `✅ ${g.attending_count ?? g.headcount ?? 0} · ❓ ${g.maybe_count ?? 0} · ❌ ${g.declined_count ?? 0}`;
+        const maxAttr = g.max_guests !== null && g.max_guests !== undefined ? `max="${g.max_guests}"` : "";
+        const attVal = g.attending_count ?? g.headcount ?? 0;
+        const mayVal = g.maybe_count ?? 0;
+        const decVal = g.declined_count ?? 0;
+        const readOnly = isReadOnlyViewer();
+        const disabledAttr = readOnly ? "disabled" : "";
+        const safeName = escapeHtml(g.name);
         return `
-        <div class="vendor-row">
+        <div class="vendor-row" data-guest-id="${g.guest_id}">
             <div class="vendor-main">
                 <span class="role-pill">${escapeHtml(RSVP_LABELS[g.rsvp_status] || g.rsvp_status)}</span>
-                <strong>${escapeHtml(g.name)}</strong>
+                <strong>${safeName}</strong>
                 <span class="muted-text">${contact}</span>
                 ${g.dietary_notes ? `<span class="muted-text vendor-notes">🍽️ ${escapeHtml(g.dietary_notes)}</span>` : ""}
             </div>
-            <div class="vendor-money">
-                <span title="מקסימום נפשות להזמנה">מכסה: <strong>${maxLabel}</strong></span>
-                <span title="מגיעים / לא יודעים / לא מגיעים">${splitSummary}</span>
-                <select class="status-select" onchange="updateGuestStatus('${g.guest_id}', this.value)" aria-label="סטטוס RSVP" ${isReadOnlyViewer() ? "disabled" : ""}>
-                    ${Object.entries(RSVP_LABELS).map(([k, label]) => `<option value="${k}" ${k === g.rsvp_status ? "selected" : ""}>${label}</option>`).join("")}
-                </select>
+            <div class="vendor-money guest-split-controls">
+                <span class="guest-quota-badge" title="מקסימום נפשות להזמנה">מכסה: <strong>${maxLabel}</strong></span>
+                <div class="guest-split-inline" data-guest-id="${g.guest_id}" data-max-guests="${g.max_guests ?? ""}" data-orig-att="${attVal}" data-orig-may="${mayVal}" data-orig-dec="${decVal}">
+                    <label class="split-chip split-attending" title="מגיעים">
+                        <span>✅</span>
+                        <input type="number" class="guest-split-input" data-field="attending_count" min="0" ${maxAttr} value="${attVal}" aria-label="מגיעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
+                    </label>
+                    <label class="split-chip split-maybe" title="לא יודעים / אולי">
+                        <span>❓</span>
+                        <input type="number" class="guest-split-input" data-field="maybe_count" min="0" ${maxAttr} value="${mayVal}" aria-label="לא יודעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
+                    </label>
+                    <label class="split-chip split-declined" title="לא מגיעים">
+                        <span>❌</span>
+                        <input type="number" class="guest-split-input" data-field="declined_count" min="0" ${maxAttr} value="${decVal}" aria-label="לא מגיעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
+                    </label>
+                    ${readOnly ? "" : `<button type="button" class="btn btn-primary btn-sm guest-split-save" onclick="saveInlineGuestSplit('${g.guest_id}')" title="שמור עדכון כמות משתתפים" disabled>שמור</button>`}
+                </div>
             </div>
             <div class="vendor-actions">
                 <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
-                ${isReadOnlyViewer() ? "" : `
+                ${readOnly ? "" : `
                 <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>`}
             </div>
@@ -1091,9 +1125,72 @@ async function handleSaveGuest(event) {
     await loadGuests();
 }
 
-async function updateGuestStatus(guestId, rsvpStatus) {
-    const { data } = await apiRequest("/api/guests/update", "POST", { guest_id: guestId, rsvp_status: rsvpStatus });
-    if (!data.ok) showAlert(data.error, "error");
+function _readInlineSplitValues(groupEl) {
+    const getVal = (field) => {
+        const raw = (groupEl.querySelector(`input[data-field="${field}"]`)?.value ?? "").trim();
+        return raw === "" ? 0 : parseInt(raw, 10);
+    };
+    return {
+        attending_count: getVal("attending_count"),
+        maybe_count: getVal("maybe_count"),
+        declined_count: getVal("declined_count"),
+    };
+}
+
+function onInlineSplitInput(inputEl) {
+    const groupEl = inputEl && inputEl.closest(".guest-split-inline");
+    if (!groupEl) return;
+    const { attending_count: att, maybe_count: may, declined_count: dec } = _readInlineSplitValues(groupEl);
+    const origAtt = parseInt(groupEl.dataset.origAtt || "0", 10);
+    const origMay = parseInt(groupEl.dataset.origMay || "0", 10);
+    const origDec = parseInt(groupEl.dataset.origDec || "0", 10);
+    const maxRaw = (groupEl.dataset.maxGuests || "").trim();
+    const maxGuests = maxRaw === "" ? null : parseInt(maxRaw, 10);
+
+    const invalidNum = Number.isNaN(att) || Number.isNaN(may) || Number.isNaN(dec) || att < 0 || may < 0 || dec < 0;
+    const overQuota = maxGuests !== null && !invalidNum && (att + may + dec > maxGuests);
+    groupEl.classList.toggle("is-over-quota", invalidNum || overQuota);
+
+    const saveBtn = groupEl.querySelector(".guest-split-save");
+    if (saveBtn) {
+        const isDirty = att !== origAtt || may !== origMay || dec !== origDec;
+        saveBtn.disabled = !isDirty;
+    }
+}
+
+function onInlineSplitKeydown(event, guestId) {
+    if (event.key === "Enter") {
+        event.preventDefault();
+        saveInlineGuestSplit(guestId);
+    }
+}
+
+async function saveInlineGuestSplit(guestId) {
+    const groupEl = Array.from(document.querySelectorAll(".guest-split-inline"))
+        .find((el) => el.dataset.guestId === guestId);
+    if (!groupEl) return;
+    hideAlert();
+
+    const { attending_count, maybe_count, declined_count } = _readInlineSplitValues(groupEl);
+    if (
+        Number.isNaN(attending_count) || Number.isNaN(maybe_count) || Number.isNaN(declined_count)
+        || attending_count < 0 || maybe_count < 0 || declined_count < 0
+    ) {
+        showAlert("כמות המשתתפים חייבת להיות מספר שלם אי-שלילי.", "error");
+        return;
+    }
+
+    const { data } = await apiRequest("/api/guests/update", "POST", {
+        guest_id: guestId,
+        attending_count,
+        maybe_count,
+        declined_count,
+    });
+    if (!data.ok) {
+        showAlert(data.error || "שגיאה בעדכון כמות המשתתפים.", "error");
+        return;
+    }
+    showAlert(data.message || "פרטי המוזמן עודכנו.", "success");
     await loadGuests();
 }
 

@@ -370,7 +370,7 @@
 
                 <div class="vendor-summary">
                     <div class="detail-box"><span class="detail-label">ספקים</span><strong id="vs-count">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">סה״כ הצעות מחיר</span><strong id="vs-total">₪0</strong></div>
+                    <div class="detail-box"><span class="detail-label">סה״כ עלות (נבחרים)</span><strong id="vs-total">₪0</strong></div>
                     <div class="detail-box"><span class="detail-label">שולם</span><strong id="vs-paid">₪0</strong></div>
                     <div class="detail-box"><span class="detail-label">יתרה לתשלום</span><strong id="vs-balance" class="balance">₪0</strong></div>
                 </div>
@@ -426,6 +426,12 @@
                         <label for="vendor-notes">הערות</label>
                         <input type="text" id="vendor-notes" maxlength="500" placeholder="שעת הגעה, דרישות מיוחדות...">
                     </div>
+                    <div class="form-group">
+                        <label class="vendor-checkbox-label">
+                            <input type="checkbox" id="vendor-selected">
+                            <span>ספק נבחר (לכלול את העלות שלו בתקציב האירוע)</span>
+                        </label>
+                    </div>
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary" id="vendor-save-btn">שמור ספק</button>
                         <button type="button" class="btn btn-outline" onclick="closeVendorForm()">ביטול</button>
@@ -459,9 +465,8 @@
                 </div>
 
                 <div class="vendor-summary">
-                    <div class="detail-box"><span class="detail-label">סה״כ מוזמנים</span><strong id="gs-total">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">מגיעים</span><strong id="gs-attending">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">ממתינים</span><strong id="gs-pending">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">סך הכל הזמנות</span><strong id="gs-total">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">הזמנות ממתינות לתשובה</span><strong id="gs-pending">0</strong></div>
                     <div class="detail-box"><span class="detail-label">סה״כ משתתפים מאושרים</span><strong id="gs-headcount">0</strong></div>
                 </div>
                 <div id="guest-capacity-warning" class="alert error hidden" style="margin-bottom:12px;"></div>
