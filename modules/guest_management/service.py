@@ -10,7 +10,14 @@ from typing import Any, Callable, Dict, List, Optional
 
 from .models import RSVP_STATUSES, Guest
 from .repository import GuestRepository
-from .validators import GuestValidationError, validate_guest_data, validate_rsvp_response
+from .validators import (
+    GuestValidationError,
+    derive_rsvp_status,
+    validate_guest_data,
+    validate_max_guests,
+    validate_rsvp_response,
+    validate_split_counts,
+)
 
 AccessChecker = Callable[[str, str], Optional[str]]
 
@@ -84,6 +91,7 @@ class GuestManagementService:
         phone = str(fields.get("phone") or "")
         rsvp_status = str(fields.get("rsvp_status") or "pending").strip().lower()
         dietary_notes = str(fields.get("dietary_notes") or "")
+        max_guests = validate_max_guests(fields.get("max_guests"))
         plus_ones = validate_guest_data(
             name=name,
             email=email,
@@ -93,6 +101,28 @@ class GuestManagementService:
             dietary_notes=dietary_notes,
         )
         self._ensure_no_duplicate_contact(event_id, email, phone)
+
+        has_split = any(fields.get(k) is not None for k in ("attending_count", "declined_count", "maybe_count"))
+        if has_split:
+            att, dec, may = validate_split_counts(
+                attending_count=fields.get("attending_count") or 0,
+                declined_count=fields.get("declined_count") or 0,
+                maybe_count=fields.get("maybe_count") or 0,
+                max_guests=max_guests,
+            )
+            rsvp_status = derive_rsvp_status(att, dec, may)
+            plus_ones = max(att - 1, 0)
+        else:
+            if rsvp_status == "attending":
+                att, dec, may = 1 + plus_ones, 0, 0
+            elif rsvp_status == "declined":
+                att, dec, may = 0, 1, 0
+            elif rsvp_status == "maybe":
+                att, dec, may = 0, 0, 1
+            else:
+                att, dec, may = 0, 0, 0
+            validate_split_counts(att, dec, may, max_guests=max_guests)
+
         now = datetime.utcnow()
         guest = Guest(
             guest_id=str(uuid.uuid4()),
@@ -105,6 +135,10 @@ class GuestManagementService:
             plus_ones=plus_ones,
             dietary_notes=dietary_notes.strip(),
             rsvp_token=secrets.token_urlsafe(16),
+            max_guests=max_guests,
+            attending_count=att,
+            declined_count=dec,
+            maybe_count=may,
             created_at=now,
             updated_at=now,
         )
@@ -125,6 +159,11 @@ class GuestManagementService:
             if changes.get("dietary_notes") is not None
             else guest.dietary_notes
         )
+        max_guests = (
+            validate_max_guests(changes["max_guests"])
+            if "max_guests" in changes
+            else guest.max_guests
+        )
         plus_raw = changes["plus_ones"] if changes.get("plus_ones") is not None else guest.plus_ones
         plus_ones = validate_guest_data(
             name=name,
@@ -135,12 +174,42 @@ class GuestManagementService:
             dietary_notes=dietary_notes,
         )
         self._ensure_no_duplicate_contact(guest.event_id, email, phone, exclude_guest_id=guest.guest_id)
+
+        has_split = any(k in changes and changes[k] is not None for k in ("attending_count", "declined_count", "maybe_count"))
+        if has_split:
+            att, dec, may = validate_split_counts(
+                attending_count=changes.get("attending_count") if changes.get("attending_count") is not None else guest.attending_count,
+                declined_count=changes.get("declined_count") if changes.get("declined_count") is not None else guest.declined_count,
+                maybe_count=changes.get("maybe_count") if changes.get("maybe_count") is not None else guest.maybe_count,
+                max_guests=max_guests,
+            )
+            rsvp_status = derive_rsvp_status(att, dec, may)
+            plus_ones = max(att - 1, 0)
+        elif changes.get("rsvp_status") is not None or changes.get("plus_ones") is not None:
+            if rsvp_status == "attending":
+                att, dec, may = 1 + plus_ones, 0, 0
+            elif rsvp_status == "declined":
+                att, dec, may = 0, 1, 0
+            elif rsvp_status == "maybe":
+                att, dec, may = 0, 0, 1
+            else:
+                att, dec, may = 0, 0, 0
+            validate_split_counts(att, dec, may, max_guests=max_guests)
+        else:
+            att, dec, may = validate_split_counts(
+                guest.attending_count, guest.declined_count, guest.maybe_count, max_guests=max_guests
+            )
+
         guest.name = name.strip()
         guest.email = email.strip().lower()
         guest.phone = phone.strip()
         guest.rsvp_status = rsvp_status
         guest.plus_ones = plus_ones
         guest.dietary_notes = dietary_notes.strip()
+        guest.max_guests = max_guests
+        guest.attending_count = att
+        guest.declined_count = dec
+        guest.maybe_count = may
         guest.updated_at = datetime.utcnow()
         return self.repository.save_guest(guest)
 
@@ -173,28 +242,49 @@ class GuestManagementService:
     def submit_public_rsvp(
         self,
         rsvp_token: str,
-        rsvp_status: str,
+        rsvp_status: str = "",
         plus_ones: Any = 0,
         dietary_notes: str = "",
+        attending_count: Any = None,
+        declined_count: Any = None,
+        maybe_count: Any = None,
     ) -> Guest:
         guest = self.get_public_rsvp(rsvp_token)
-        clean_status, parsed_plus, clean_notes = validate_rsvp_response(
+        clean_status, parsed_plus, clean_notes, att, dec, may = validate_rsvp_response(
             rsvp_status=rsvp_status,
             plus_ones=plus_ones,
             dietary_notes=dietary_notes,
+            attending_count=attending_count,
+            declined_count=declined_count,
+            maybe_count=maybe_count,
+            max_guests=guest.max_guests,
         )
         guest.rsvp_status = clean_status
         guest.plus_ones = parsed_plus
         guest.dietary_notes = clean_notes
+        guest.attending_count = att
+        guest.declined_count = dec
+        guest.maybe_count = may
         guest.updated_at = datetime.utcnow()
         return self.repository.save_guest(guest)
 
     @staticmethod
     def summary(guests: List[Guest]) -> Dict[str, Any]:
+        total_attending_people = sum(g.attending_count for g in guests)
+        total_declined_people = sum(g.declined_count for g in guests)
+        total_maybe_people = sum(g.maybe_count for g in guests)
+        total_unanswered_people = sum(
+            g.unanswered_count for g in guests if g.unanswered_count is not None
+        )
         return {
             "total_guests": len(guests),
             "attending": sum(1 for g in guests if g.rsvp_status == "attending"),
             "pending": sum(1 for g in guests if g.rsvp_status == "pending"),
             "declined": sum(1 for g in guests if g.rsvp_status == "declined"),
-            "confirmed_headcount": sum(g.headcount for g in guests),
+            "maybe": sum(1 for g in guests if g.rsvp_status == "maybe"),
+            "confirmed_headcount": total_attending_people,
+            "total_attending_people": total_attending_people,
+            "total_declined_people": total_declined_people,
+            "total_maybe_people": total_maybe_people,
+            "total_unanswered_people": total_unanswered_people,
         }
