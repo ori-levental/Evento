@@ -840,6 +840,15 @@ const RSVP_LABELS = {
     declined: "לא מגיע",
 };
 let cachedGuests = [];
+let _guestSearchTimer = null;
+
+function debouncedLoadGuests() {
+    if (_guestSearchTimer) clearTimeout(_guestSearchTimer);
+    _guestSearchTimer = setTimeout(() => {
+        _guestSearchTimer = null;
+        loadGuests();
+    }, 200);
+}
 
 async function loadGuests() {
     if (!currentOverviewEvent) return;
@@ -962,7 +971,7 @@ async function deleteGuest(guestId) {
 function copyRsvpLink(token) {
     const url = `${window.location.origin}/?rsvp=${encodeURIComponent(token)}`;
     if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).catch(() => {});
+        navigator.clipboard.writeText(url).catch(() => { });
     }
     showAlert(`קישור RSVP אישי הועתק: ${url}`, "success");
 }
@@ -1268,8 +1277,9 @@ async function showCollaborationView(preselectedEventId = "") {
     setActiveNavTab("collab");
     showOnlyView("collaboration-view");
 
-    // Load the organizer's events into the select dropdown
+    // Fetch shared-with-me in parallel with the organizer's own events
     const organizerId = getActiveOrganizerEmail();
+    const sharedPromise = refreshSharedWithMe();
     const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
     cachedOrganizerEvents = data.ok && data.events ? data.events : [];
 
@@ -1293,8 +1303,7 @@ async function showCollaborationView(preselectedEventId = "") {
         }
     }
 
-    await refreshCollaborators();
-    await refreshSharedWithMe();
+    await Promise.all([refreshCollaborators(), sharedPromise]);
 }
 
 function onCollabEventSelectChange() {
@@ -1530,7 +1539,7 @@ function toggleAuthMailbox() {
             const y = t * H;
             const bell = Math.sin(t * Math.PI);
             const wave = Math.sin(t * Math.PI * 2.0 - time * 1.9) * 0.68
-                       + Math.cos(t * Math.PI * 3.4 + time * 1.3) * 0.32;
+                + Math.cos(t * Math.PI * 3.4 + time * 1.3) * 0.32;
             const bulge = (trans && trans.dir === 1 && trans.elapsed < 0.7)
                 ? Math.sin((trans.elapsed / 0.7) * Math.PI) * bell * 56 : 0;
             const x = xR0 + wave * ampR + bulge;
@@ -1541,7 +1550,7 @@ function toggleAuthMailbox() {
             const y = t * H;
             const bell = Math.sin(t * Math.PI);
             const wave = Math.sin(t * Math.PI * 2.1 + time * 1.8) * 0.68
-                       + Math.cos(t * Math.PI * 3.2 - time * 1.4) * 0.32;
+                + Math.cos(t * Math.PI * 3.2 - time * 1.4) * 0.32;
             const bulge = (trans && trans.dir === -1 && trans.elapsed < 0.7)
                 ? Math.sin((trans.elapsed / 0.7) * Math.PI) * bell * 56 : 0;
             const x = xL0 + wave * ampL - bulge;
