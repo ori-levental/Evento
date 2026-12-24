@@ -882,9 +882,11 @@ function scrollToAiSection() {
 const RSVP_LABELS = {
     pending: "ממתין",
     attending: "מגיע",
+    maybe: "לא יודע / אולי",
     declined: "לא מגיע",
 };
 let cachedGuests = [];
+let currentPublicRsvpMaxGuests = null;
 let _guestSearchTimer = null;
 
 function debouncedLoadGuests() {
@@ -935,6 +937,8 @@ async function loadGuests() {
     }
     container.innerHTML = cachedGuests.map((g) => {
         const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
+        const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "∞";
+        const splitSummary = `✅ ${g.attending_count ?? g.headcount ?? 0} · ❓ ${g.maybe_count ?? 0} · ❌ ${g.declined_count ?? 0}`;
         return `
         <div class="vendor-row">
             <div class="vendor-main">
@@ -944,7 +948,8 @@ async function loadGuests() {
                 ${g.dietary_notes ? `<span class="muted-text vendor-notes">🍽️ ${escapeHtml(g.dietary_notes)}</span>` : ""}
             </div>
             <div class="vendor-money">
-                <span>מלווים: <strong>+${g.plus_ones}</strong></span>
+                <span title="מקסימום נפשות להזמנה">מכסה: <strong>${maxLabel}</strong></span>
+                <span title="מגיעים / לא יודעים / לא מגיעים">${splitSummary}</span>
                 <select class="status-select" onchange="updateGuestStatus('${g.guest_id}', this.value)" aria-label="סטטוס RSVP" ${isReadOnlyViewer() ? "disabled" : ""}>
                     ${Object.entries(RSVP_LABELS).map(([k, label]) => `<option value="${k}" ${k === g.rsvp_status ? "selected" : ""}>${label}</option>`).join("")}
                 </select>
@@ -965,13 +970,16 @@ function exportGuestsCsv() {
         return;
     }
     const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
-    const header = ["שם", "אימייל", "טלפון", "סטטוס RSVP", "מלווים", "הערות תזונה"].map(csvCell).join(",");
+    const header = ["שם", "אימייל", "טלפון", "סטטוס RSVP", "מקס׳ נפשות", "מגיעים", "לא יודעים", "לא מגיעים", "הערות תזונה"].map(csvCell).join(",");
     const rows = cachedGuests.map((g) => [
         g.name,
         g.email,
         g.phone,
         RSVP_LABELS[g.rsvp_status] || g.rsvp_status,
-        g.plus_ones,
+        g.max_guests !== null && g.max_guests !== undefined ? g.max_guests : "ללא הגבלה",
+        g.attending_count ?? g.headcount ?? 0,
+        g.maybe_count ?? 0,
+        g.declined_count ?? 0,
         g.dietary_notes,
     ].map(csvCell).join(","));
     const csvContent = "\uFEFF" + [header, ...rows].join("\r\n");
@@ -998,6 +1006,8 @@ function openGuestForm(guestId = "") {
     document.getElementById("guest-email").value = g ? g.email : "";
     document.getElementById("guest-phone").value = g ? g.phone : "";
     document.getElementById("guest-status").value = g ? g.rsvp_status : "pending";
+    const maxInput = document.getElementById("guest-max-guests");
+    if (maxInput) maxInput.value = g && g.max_guests !== null && g.max_guests !== undefined ? g.max_guests : "";
     document.getElementById("guest-plus-ones").value = g ? g.plus_ones : 0;
     document.getElementById("guest-dietary").value = g ? g.dietary_notes : "";
     document.getElementById("guest-save-btn").textContent = g ? "עדכן מוזמן" : "שמור מוזמן";
@@ -1017,11 +1027,13 @@ async function handleSaveGuest(event) {
     event.preventDefault();
     hideAlert();
     const guestId = document.getElementById("guest-id").value;
+    const maxRaw = (document.getElementById("guest-max-guests")?.value || "").trim();
     const payload = {
         name: document.getElementById("guest-name").value,
         email: document.getElementById("guest-email").value,
         phone: document.getElementById("guest-phone").value,
         rsvp_status: document.getElementById("guest-status").value,
+        max_guests: maxRaw === "" ? null : parseInt(maxRaw, 10),
         plus_ones: parseInt(document.getElementById("guest-plus-ones").value || "0", 10),
         dietary_notes: document.getElementById("guest-dietary").value,
     };
@@ -1064,6 +1076,26 @@ function copyRsvpLink(token) {
     showAlert(`קישור RSVP אישי הועתק: ${url}`, "success");
 }
 
+function updateRsvpQuotaHint() {
+    const liveEl = document.getElementById("rsvp-quota-live");
+    if (!liveEl) return;
+    const att = Math.max(0, parseInt(document.getElementById("rsvp-attending-count").value || "0", 10) || 0);
+    const may = Math.max(0, parseInt(document.getElementById("rsvp-maybe-count").value || "0", 10) || 0);
+    const dec = Math.max(0, parseInt(document.getElementById("rsvp-declined-count").value || "0", 10) || 0);
+    const total = att + may + dec;
+    if (currentPublicRsvpMaxGuests === null) {
+        liveEl.textContent = `סה״כ נפשות שהוגדרו: ${total} (ללא הגבלת מקסימום — אין חובה למלא את כל השדות).`;
+        liveEl.style.color = "";
+    } else if (total > currentPublicRsvpMaxGuests) {
+        liveEl.textContent = `⚠️ חריגה מהמכסה: הוזנו ${total} נפשות מתוך מקסימום ${currentPublicRsvpMaxGuests}.`;
+        liveEl.style.color = "#b91c1c";
+    } else {
+        const remaining = currentPublicRsvpMaxGuests - total;
+        liveEl.textContent = `סה״כ הוגדרו: ${total} מתוך ${currentPublicRsvpMaxGuests} (נותרו ${remaining} ללא תשובה — אין חובה למלא את כולם).`;
+        liveEl.style.color = "";
+    }
+}
+
 async function openPublicRsvpPortal(token) {
     setNavbarVisible(false);
     showOnlyView("rsvp-view");
@@ -1074,15 +1106,38 @@ async function openPublicRsvpPortal(token) {
         return;
     }
     const ev = data.event || {};
+    const g = data.guest;
+    currentPublicRsvpMaxGuests = g.max_guests !== null && g.max_guests !== undefined ? Number(g.max_guests) : null;
     document.getElementById("rsvp-event-info").textContent = ev.name
         ? `הוזמנת לאירוע "${ev.name}" בתאריך ${ev.event_date || ""}.`
-        : "אנא אשר/י את הגעתך לאירוע.";
-    document.getElementById("rsvp-guest-name").textContent = data.guest.name;
+        : "אנא עדכן/י את אישור ההגעה שלך לאירוע.";
+    document.getElementById("rsvp-guest-name").textContent = g.name;
     document.getElementById("rsvp-token-input").value = token;
-    document.getElementById("rsvp-public-status").value =
-        data.guest.rsvp_status === "declined" ? "declined" : "attending";
-    document.getElementById("rsvp-public-plus").value = data.guest.plus_ones || 0;
-    document.getElementById("rsvp-public-dietary").value = data.guest.dietary_notes || "";
+
+    const badgeEl = document.getElementById("rsvp-quota-badge");
+    if (badgeEl) {
+        badgeEl.textContent = currentPublicRsvpMaxGuests !== null
+            ? `מכסת נפשות להזמנה זו: עד ${currentPublicRsvpMaxGuests} נפשות (ניתן לפצל בין מגיעים, לא יודעים ולא מגיעים, או למלא חלקית).`
+            : "מכסת נפשות להזמנה זו: ללא הגבלה (∞) — ניתן לפצל בחופשיות בין מגיעים, לא יודעים ולא מגיעים.";
+    }
+
+    const attEl = document.getElementById("rsvp-attending-count");
+    const mayEl = document.getElementById("rsvp-maybe-count");
+    const decEl = document.getElementById("rsvp-declined-count");
+    attEl.value = g.attending_count ?? 0;
+    mayEl.value = g.maybe_count ?? 0;
+    decEl.value = g.declined_count ?? 0;
+    if (currentPublicRsvpMaxGuests !== null) {
+        attEl.max = String(currentPublicRsvpMaxGuests);
+        mayEl.max = String(currentPublicRsvpMaxGuests);
+        decEl.max = String(currentPublicRsvpMaxGuests);
+    } else {
+        attEl.removeAttribute("max");
+        mayEl.removeAttribute("max");
+        decEl.removeAttribute("max");
+    }
+    document.getElementById("rsvp-public-dietary").value = g.dietary_notes || "";
+    updateRsvpQuotaHint();
     document.getElementById("rsvp-public-form").classList.remove("hidden");
 }
 
@@ -1091,12 +1146,16 @@ async function handleSubmitPublicRsvp(event) {
     hideAlert();
     const payload = {
         token: document.getElementById("rsvp-token-input").value,
-        rsvp_status: document.getElementById("rsvp-public-status").value,
-        plus_ones: parseInt(document.getElementById("rsvp-public-plus").value || "0", 10),
+        attending_count: parseInt(document.getElementById("rsvp-attending-count").value || "0", 10),
+        maybe_count: parseInt(document.getElementById("rsvp-maybe-count").value || "0", 10),
+        declined_count: parseInt(document.getElementById("rsvp-declined-count").value || "0", 10),
         dietary_notes: document.getElementById("rsvp-public-dietary").value,
     };
     const { data } = await apiRequest("/api/rsvp/respond", "POST", payload);
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
+    if (data.ok) {
+        updateRsvpQuotaHint();
+    }
 }
 
 /* ==========================================================
