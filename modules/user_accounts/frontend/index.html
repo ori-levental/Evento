@@ -451,6 +451,8 @@
                             <option value="pending">ממתין</option>
                             <option value="declined">לא מגיע</option>
                         </select>
+                        <input type="file" id="guest-import-file" accept=".xlsx,.csv" class="hidden" onchange="handleImportGuestsFile(event)">
+                        <button type="button" id="guest-import-btn" class="btn btn-outline" onclick="triggerGuestImport()">ייבוא Excel / CSV</button>
                         <button type="button" id="guest-export-btn" class="btn btn-outline" onclick="exportGuestsCsv()">ייצוא CSV</button>
                         <button type="button" id="guest-add-btn" class="btn btn-primary" onclick="openGuestForm()">+ הוסף מוזמן</button>
                     </div>

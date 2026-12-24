@@ -647,6 +647,7 @@ function applyOverviewPermissions(accessLevel) {
     toggle("overview-delete-btn", isOwner);
     toggle("vendor-add-btn", canEdit);
     toggle("guest-add-btn", canEdit);
+    toggle("guest-import-btn", canEdit);
     toggle("task-add-btn", canEdit);
     toggle("ai-clear-btn", canEdit);
 }
@@ -962,6 +963,46 @@ async function loadGuests() {
             </div>
         </div>`;
     }).join("");
+}
+
+function triggerGuestImport() {
+    const input = document.getElementById("guest-import-file");
+    if (input) {
+        input.value = "";
+        input.click();
+    }
+}
+
+async function handleImportGuestsFile(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file || !currentOverviewEvent) return;
+    hideAlert();
+
+    const reader = new FileReader();
+    reader.onload = async () => {
+        const dataUrl = String(reader.result || "");
+        const commaIdx = dataUrl.indexOf(",");
+        const base64 = commaIdx >= 0 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+        const { data } = await apiRequest("/api/guests/import", "POST", {
+            event_id: currentOverviewEvent.event_id,
+            filename: file.name,
+            content_base64: base64,
+        });
+        if (!data.ok) {
+            showAlert(data.error || "שגיאה בייבוא הקובץ.", "error");
+            return;
+        }
+        let msg = data.message || `יובאו ${data.imported_count || 0} מוזמנים.`;
+        if (Array.isArray(data.errors) && data.errors.length > 0) {
+            msg += " · " + data.errors.slice(0, 3).join(" | ");
+        }
+        showAlert(msg, data.imported_count > 0 ? "success" : "error");
+        await loadGuests();
+    };
+    reader.onerror = () => {
+        showAlert("שגיאה בקריאת הקובץ מהמחשב.", "error");
+    };
+    reader.readAsDataURL(file);
 }
 
 function exportGuestsCsv() {
