@@ -638,18 +638,28 @@ body:not(.auth-active) .brand-header {
     box-shadow: none;
 }
 
-.vendor-checkbox-label {
+.form-group label.vendor-checkbox-label {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 10px;
+    margin: 4px 4px 0;
     cursor: pointer;
+    font-size: 0.92rem;
     font-weight: 600;
     color: var(--ink);
 }
-.vendor-checkbox-label input[type="checkbox"] {
+.form-group .vendor-checkbox-label input[type="checkbox"],
+.form-group .vendor-checkbox-label input[type="checkbox"]:hover,
+.form-group .vendor-checkbox-label input[type="checkbox"]:focus {
     width: 18px;
     height: 18px;
+    min-width: 18px;
+    padding: 0;
     margin: 0;
+    border: none;
+    border-radius: 4px;
+    background: transparent;
+    box-shadow: none;
     accent-color: var(--sage);
     cursor: pointer;
 }
@@ -666,11 +676,15 @@ body:not(.auth-active) .brand-header {
     color: var(--muted);
     border: 1px solid rgba(18, 24, 43, 0.14);
     margin: 0 0 0 6px;
+    vertical-align: middle;
+    user-select: none;
     transition: background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
 }
 .vendor-select-pill input.vendor-select-checkbox {
-    width: 14px;
-    height: 14px;
+    width: 15px;
+    height: 15px;
+    min-width: 15px;
+    padding: 0;
     margin: 0;
     accent-color: var(--sage);
     cursor: pointer;
@@ -684,7 +698,40 @@ body:not(.auth-active) .brand-header {
     box-shadow: inset -4px 0 0 var(--sage), 0 12px 26px -22px rgba(18, 24, 43, 0.22);
 }
 .vendor-row.vendor-candidate .vendor-money {
-    opacity: 0.72;
+    opacity: 0.8;
+}
+.vendor-quote-badge {
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--cream);
+    color: var(--muted);
+}
+.btn-whatsapp {
+    background: var(--sage-soft);
+    color: var(--sage);
+    box-shadow: none;
+}
+.btn-whatsapp:hover {
+    background: var(--sage);
+    color: #fff;
+    transform: translateY(-2px);
+}
+.guest-actions {
+    gap: 12px;
+}
+.guest-action-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+.guest-actions-divider {
+    width: 1px;
+    height: 22px;
+    background: rgba(18, 24, 43, 0.14);
+    flex-shrink: 0;
 }
 
 /* Warm Conversational AI Chat */
@@ -1854,20 +1901,6 @@ body:not(.auth-active) #top-navbar.top-navbar.card {
 
 .top-brand:hover {
     transform: scale(1.04);
-}
-
-body:not(.auth-active) #top-navbar .top-events-pill {
-    justify-self: end; /* Left side in RTL */
-    background: var(--cobalt);
-    color: #fff;
-    box-shadow: 0 10px 22px -10px rgba(11, 44, 153, 0.52);
-    padding: 10px 20px;
-}
-
-body:not(.auth-active) #top-navbar .top-events-pill:hover {
-    background: #071952;
-    color: #fff;
-    transform: translateY(-2px);
 }
 
 /* Dashed "יצירת אירוע חדש" organic card inside #events-grid */
