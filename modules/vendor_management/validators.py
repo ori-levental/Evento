@@ -65,8 +65,6 @@ def validate_vendor_data(
     if category not in VENDOR_CATEGORIES:
         errors.append("קטגוריית הספק אינה תקינה.")
 
-    if not phone and not email:
-        errors.append("יש להזין טלפון או אימייל של הספק.")
     if phone and not PHONE_RE.match(phone):
         errors.append("מספר הטלפון אינו תקין.")
     if email and not EMAIL_RE.match(email):
