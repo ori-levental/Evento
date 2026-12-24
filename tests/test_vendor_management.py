@@ -53,13 +53,20 @@ class TestVendorManagementService(unittest.TestCase):
         self.assertEqual(stored.quoted_price, 30000.0)
         self.assertEqual(stored.payment_status, "not_paid")
 
-    def test_add_vendor_requires_name_category_and_contact(self) -> None:
+    def test_add_vendor_requires_name_and_category_only(self) -> None:
         with self.assertRaises(VendorValidationError) as ctx:
             self.service.add_vendor(event_id=EVENT, user_id=OWNER, name=" ", category="Spaceship")
         errors = " ".join(ctx.exception.errors)
         self.assertIn("שם הספק", errors)
         self.assertIn("קטגוריית", errors)
-        self.assertIn("טלפון או אימייל", errors)
+
+        # Phone and email are optional
+        no_contact = self.service.add_vendor(
+            event_id=EVENT, user_id=OWNER, name="Quote Only DJ", category="Music", quoted_price=4000
+        )
+        self.assertEqual(no_contact.phone, "")
+        self.assertEqual(no_contact.email, "")
+        self.assertFalse(no_contact.is_selected)
 
     def test_invalid_phone_email_and_amounts_are_rejected(self) -> None:
         with self.assertRaises(VendorValidationError) as ctx:
@@ -113,14 +120,31 @@ class TestVendorManagementService(unittest.TestCase):
     def test_payment_status_drives_balance_and_summary(self) -> None:
         a = self._add(name="Venue", category="Venue", quoted_price=50000, deposit=10000)
         b = self._add(name="Photo", category="Photography", quoted_price=8000, deposit=0)
+        c = self._add(name="Alt Venue", category="Venue", quoted_price=60000, deposit=0)
         self.service.update_vendor(a.vendor_id, OWNER, payment_status="deposit_paid")
         self.service.update_vendor(b.vendor_id, OWNER, payment_status="fully_paid")
+
+        # None selected yet -> budget totals remain 0 while all 3 quotes are listed
         vendors = self.service.list_vendors(EVENT, OWNER)
         summary = self.service.summary(vendors)
+        self.assertEqual(summary["vendor_count"], 3)
+        self.assertEqual(summary["selected_count"], 0)
+        self.assertEqual(summary["total_quoted"], 0.0)
+        self.assertEqual(summary["total_paid"], 0.0)
+        self.assertEqual(summary["balance_due"], 0.0)
+
+        # Select Venue + Photo (leave Alt Venue as unselected quote)
+        self.service.update_vendor(a.vendor_id, OWNER, is_selected=True)
+        self.service.update_vendor(b.vendor_id, OWNER, is_selected=True)
+        vendors = self.service.list_vendors(EVENT, OWNER)
+        summary = self.service.summary(vendors)
+        self.assertEqual(summary["vendor_count"], 3)
+        self.assertEqual(summary["selected_count"], 2)
         self.assertEqual(summary["total_quoted"], 58000.0)
         self.assertEqual(summary["total_paid"], 18000.0)
         self.assertEqual(summary["balance_due"], 40000.0)
         self.assertEqual(summary["by_status"]["fully_paid"], 1)
+        self.assertFalse(self.service.repository.get_by_id(c.vendor_id).is_selected)
 
     def test_default_service_denies_access_without_checker(self) -> None:
         service = VendorManagementService(SQLiteVendorRepository(":memory:"))

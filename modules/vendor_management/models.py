@@ -30,6 +30,7 @@ class Vendor:
     quoted_price: float = 0.0
     deposit: float = 0.0
     payment_status: str = "not_paid"
+    is_selected: bool = False
     created_at: datetime = field(default_factory=datetime.utcnow)
     updated_at: datetime = field(default_factory=datetime.utcnow)
 

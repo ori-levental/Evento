@@ -24,6 +24,11 @@ def run() -> None:
         page.click("#vendor-save-btn")
         page.wait_for_selector("#vendors-list:has-text('קייטרינג השף')", timeout=10000)
         assert page.locator("#vs-count").inner_text().strip() == "1"
+        assert page.locator("#vs-total").inner_text().strip() == "₪0"
+
+        # Select the vendor to include its cost in the event budget
+        page.check("#vendors-list .vendor-select-checkbox")
+        page.wait_for_function("() => document.getElementById('vs-total').innerText.includes('12,000')", timeout=10000)
         assert "12,000" in page.locator("#vs-total").inner_text()
         assert "9,000" in page.locator("#vs-balance").inner_text()
         browser.close()

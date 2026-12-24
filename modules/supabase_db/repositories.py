@@ -306,6 +306,7 @@ class SupabaseVendorRepository(VendorRepository):
             quoted_price=float(row.get("quoted_price", 0)),
             deposit=float(row.get("deposit", 0)),
             payment_status=row.get("payment_status", "not_paid"),
+            is_selected=bool(row.get("is_selected", False)),
             created_at=_dt(row["created_at"]),
             updated_at=_dt(row["updated_at"]),
         )
@@ -325,6 +326,7 @@ class SupabaseVendorRepository(VendorRepository):
                 "quoted_price": float(vendor.quoted_price),
                 "deposit": float(vendor.deposit),
                 "payment_status": vendor.payment_status,
+                "is_selected": bool(vendor.is_selected),
                 "created_at": vendor.created_at.isoformat(),
                 "updated_at": vendor.updated_at.isoformat(),
             },
