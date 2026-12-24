@@ -438,7 +438,7 @@
                         <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.</p>
                     </div>
                     <div class="vendor-toolbar">
-                        <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון" oninput="loadGuests()">
+                        <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון" oninput="debouncedLoadGuests()">
                         <select id="guest-filter" onchange="loadGuests()" aria-label="סינון לפי סטטוס RSVP">
                             <option value="">כל הסטטוסים</option>
                             <option value="attending">מגיע</option>
