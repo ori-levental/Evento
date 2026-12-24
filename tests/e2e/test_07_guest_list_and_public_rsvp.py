@@ -19,6 +19,7 @@ def run() -> None:
         page.click("#guest-add-btn")
         page.fill("#guest-name", "שרה לוי")
         page.fill("#guest-email", "sara.e2e@example.com")
+        page.fill("#guest-max-guests", "5")
         page.click("#guest-save-btn")
         page.wait_for_selector("#guests-list:has-text('שרה לוי')", timeout=10000)
 
@@ -29,20 +30,22 @@ def run() -> None:
         assert match, f"RSVP link not found in alert: {alert_text}"
         rsvp_url = match.group(1)
 
-        # Open RSVP portal in a fresh unauthenticated context
+        # Open RSVP portal in a fresh unauthenticated context and submit partial split response:
+        # 3 attending, 1 maybe, 0 declined (4 <= max 5, 1 left unanswered)
         guest_ctx = browser.new_context()
         guest_page = guest_ctx.new_page()
         guest_page.goto(rsvp_url, wait_until="networkidle")
         guest_page.wait_for_selector("#rsvp-view:not(.hidden)", timeout=10000)
         guest_page.wait_for_selector("#rsvp-guest-name:has-text('שרה לוי')", timeout=10000)
-        guest_page.select_option("#rsvp-public-status", "attending")
-        guest_page.fill("#rsvp-public-plus", "2")
+        guest_page.fill("#rsvp-attending-count", "3")
+        guest_page.fill("#rsvp-maybe-count", "1")
+        guest_page.fill("#rsvp-declined-count", "0")
         guest_page.fill("#rsvp-public-dietary", "צמחוני")
         guest_page.click("#rsvp-public-form button[type='submit']")
         guest_page.wait_for_selector("#alert-box.success", timeout=10000)
         guest_ctx.close()
 
-        # Reload organizer guest list -> confirmed headcount should be 3 (1 + 2 plus-ones)
+        # Reload organizer guest list -> confirmed headcount should be 3
         page.reload(wait_until="networkidle")
         page.click("#events-grid button:has-text('צפה בפרטים')")
         page.wait_for_selector("#gs-headcount", timeout=10000)
