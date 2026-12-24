@@ -8,10 +8,14 @@ Each backend module remains 100% isolated in its own package and SQLite database
 while this HTTP server routes requests to the respective module handler and serves the unified SPA frontend.
 """
 
+import gzip
 import json
 import os
 import smtplib
 import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 from email.message import EmailMessage
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -88,20 +92,34 @@ def data_path(filename: str) -> str:
     return os.path.join(DATA_DIR, filename)
 
 
+_DOTENV_LOCK = threading.Lock()
+_DOTENV_CACHE_SIG: Optional[Tuple[float, int]] = None
+
+
 def load_dotenv_if_present() -> None:
-    """Loads key=value pairs from .env in the project root if the file exists."""
-    if not os.path.isfile(ENV_FILE_PATH):
+    """Loads key=value pairs from .env in the project root, cached by file mtime+size."""
+    global _DOTENV_CACHE_SIG
+    try:
+        st = os.stat(ENV_FILE_PATH)
+    except OSError:
         return
-    with open(ENV_FILE_PATH, "r", encoding="utf-8") as f:
-        for raw_line in f:
-            line = raw_line.strip()
-            if not line or line.startswith("#") or "=" not in line:
-                continue
-            key, val = line.split("=", 1)
-            k = key.strip()
-            v = val.strip().strip('"').strip("'")
-            if v and not os.environ.get(k, "").strip():
-                os.environ[k] = v
+    sig = (st.st_mtime, st.st_size)
+    if _DOTENV_CACHE_SIG == sig:
+        return
+    with _DOTENV_LOCK:
+        if _DOTENV_CACHE_SIG == sig:
+            return
+        with open(ENV_FILE_PATH, "r", encoding="utf-8") as f:
+            for raw_line in f:
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, val = line.split("=", 1)
+                k = key.strip()
+                v = val.strip().strip('"').strip("'")
+                if v and not os.environ.get(k, "").strip():
+                    os.environ[k] = v
+        _DOTENV_CACHE_SIG = sig
 
 
 def send_real_smtp_email_if_configured(to_email: str, subject: str, body: str) -> bool:
@@ -179,6 +197,12 @@ class UserAccountsAppContext:
         use_supabase = supabase_client is not None or (not in_test_override and is_supabase_configured())
         sb_client = supabase_client if supabase_client is not None else (SupabaseRestClient() if use_supabase else None)
         self.db_backend = "Supabase Cloud" if sb_client is not None else "Local SQLite"
+        self._auth_cache_lock = threading.Lock()
+        self._auth_cache: Dict[str, Tuple[User, float]] = {}
+        self._auth_cache_ttl = 5.0
+        self._io_pool: Optional[ThreadPoolExecutor] = (
+            ThreadPoolExecutor(max_workers=4) if sb_client is not None else None
+        )
 
         def email_sender(to_email: str, subject: str, body: str) -> None:
             sent_via_smtp = False
@@ -261,17 +285,57 @@ class UserAccountsAppContext:
             access_checker=self.event_access_level,
         )
 
+    def get_cached_authenticated_user(self, token: str) -> User:
+        """
+        Resolves the authenticated user with a short-lived (5s) in-memory cache
+        to avoid redundant DB round-trips during parallel UI loads.
+        Cache entries are immediately invalidated on logout or credential/profile mutations.
+        """
+        clean_token = (token or "").strip()
+        if not clean_token:
+            return self.account_service.get_authenticated_user(token)
+        now = time.monotonic()
+        with self._auth_cache_lock:
+            cached = self._auth_cache.get(clean_token)
+            if cached is not None and cached[1] > now:
+                return cached[0]
+        user = self.account_service.get_authenticated_user(clean_token)
+        with self._auth_cache_lock:
+            self._auth_cache[clean_token] = (user, now + self._auth_cache_ttl)
+        return user
+
+    def invalidate_auth_cache(self, token: Optional[str] = None, user_id: Optional[str] = None) -> None:
+        with self._auth_cache_lock:
+            if token:
+                self._auth_cache.pop(token.strip(), None)
+            if user_id:
+                stale = [t for t, (u, _) in self._auth_cache.items() if u.user_id == user_id]
+                for t in stale:
+                    self._auth_cache.pop(t, None)
+            if not token and not user_id:
+                self._auth_cache.clear()
+
     def build_ai_event_context(self, event_id: str) -> Optional[Dict[str, Any]]:
         """Builds a read-only planning snapshot for the AI module without coupling modules."""
         event = self.event_ctx.repository.get_by_id(event_id)
         if event is None:
             return None
-        vendors = self.vendor_ctx.repository.list_by_event(event_id)
+        if self._io_pool is not None:
+            f_vendors = self._io_pool.submit(self.vendor_ctx.repository.list_by_event, event_id)
+            f_collab = self._io_pool.submit(self.collab_ctx.repository.list_by_event, event_id)
+            f_guests = self._io_pool.submit(self.guest_ctx.repository.list_by_event, event_id)
+            f_tasks = self._io_pool.submit(self.task_ctx.repository.list_by_event, event_id)
+            vendors = f_vendors.result()
+            collaborators = f_collab.result()
+            guests = f_guests.result()
+            tasks = f_tasks.result()
+        else:
+            vendors = self.vendor_ctx.repository.list_by_event(event_id)
+            collaborators = self.collab_ctx.repository.list_by_event(event_id)
+            guests = self.guest_ctx.repository.list_by_event(event_id)
+            tasks = self.task_ctx.repository.list_by_event(event_id)
         summary = self.vendor_ctx.service.summary(vendors)
-        collaborators = self.collab_ctx.repository.list_by_event(event_id)
-        guests = self.guest_ctx.repository.list_by_event(event_id)
         guest_summary = self.guest_ctx.service.summary(guests)
-        tasks = self.task_ctx.repository.list_by_event(event_id)
         task_summary = self.task_ctx.service.summary(tasks)
         return {
             "event_id": event.event_id,
@@ -330,7 +394,7 @@ def handle_api_request(
     if path.startswith("/api/events"):
         if token and ("organizer_id" not in q_params or not body.get("organizer_id")):
             try:
-                auth_user = ctx.account_service.get_authenticated_user(token)
+                auth_user = ctx.get_cached_authenticated_user(token)
                 q_params.setdefault("organizer_id", auth_user.email)
                 if not body.get("organizer_id"):
                     body = dict(body)
@@ -360,7 +424,7 @@ def handle_api_request(
         user_email = ""
         if token:
             try:
-                user_email = ctx.account_service.get_authenticated_user(token).email
+                user_email = ctx.get_cached_authenticated_user(token).email
             except AuthenticationError:
                 user_email = ""
         return handle_vendors_api_request(ctx.vendor_ctx, method, path, q_params, body, user_email)
@@ -371,7 +435,7 @@ def handle_api_request(
         user_email = ""
         if token:
             try:
-                user_email = ctx.account_service.get_authenticated_user(token).email
+                user_email = ctx.get_cached_authenticated_user(token).email
             except AuthenticationError:
                 user_email = ""
         return handle_ai_api_request(ctx.ai_ctx, method, path, q_params, body, user_email)
@@ -393,7 +457,7 @@ def handle_api_request(
         user_email = ""
         if token:
             try:
-                user_email = ctx.account_service.get_authenticated_user(token).email
+                user_email = ctx.get_cached_authenticated_user(token).email
             except AuthenticationError:
                 user_email = ""
         return handle_guests_api_request(ctx.guest_ctx, method, path, q_params, body, user_email)
@@ -403,7 +467,7 @@ def handle_api_request(
         user_email = ""
         if token:
             try:
-                user_email = ctx.account_service.get_authenticated_user(token).email
+                user_email = ctx.get_cached_authenticated_user(token).email
             except AuthenticationError:
                 user_email = ""
         return handle_tasks_api_request(ctx.task_ctx, method, path, q_params, body, user_email)
@@ -412,7 +476,7 @@ def handle_api_request(
     if path.startswith("/api/collaboration"):
         if token and ("email" not in q_params or not body.get("owner_organizer_id")):
             try:
-                auth_user = ctx.account_service.get_authenticated_user(token)
+                auth_user = ctx.get_cached_authenticated_user(token)
                 q_params.setdefault("email", auth_user.email)
                 if not body.get("owner_organizer_id"):
                     body = dict(body)
@@ -464,13 +528,14 @@ def handle_api_request(
 
         if method == "POST" and path == "/api/auth/logout":
             ctx.account_service.logout(token)
+            ctx.invalidate_auth_cache(token=token)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "התנתקת מהמערכת בהצלחה.",
             }
 
         if method == "GET" and path == "/api/auth/me":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             return HTTPStatus.OK, {
                 "ok": True,
                 "user": serialize_user(user),
@@ -491,6 +556,7 @@ def handle_api_request(
                 new_password=body.get("new_password", ""),
                 confirm_new_password=body.get("confirm_new_password", ""),
             )
+            ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "הסיסמה אופסה בהצלחה! כעת ניתן להתחבר עם הסיסמה החדשה.",
@@ -499,12 +565,13 @@ def handle_api_request(
 
         # Direct profile name update (NO verification code required)
         if method == "POST" and path == "/api/auth/profile/update-name":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             updated_user = ctx.credential_service.update_name(
                 user_id=user.user_id,
                 first_name=body.get("first_name", ""),
                 last_name=body.get("last_name", ""),
             )
+            ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "השם הפרטי ושם המשפחה עודכנו בהצלחה!",
@@ -513,7 +580,7 @@ def handle_api_request(
 
         # Step 1a of changing email/password: Request verification code to email
         if method == "POST" and path == "/api/auth/credentials/request-code":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             ctx.credential_service.request_verification_code(user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
@@ -523,7 +590,7 @@ def handle_api_request(
 
         # Step 1b of changing email/password: Verify the 6-digit code before navigating to the clean input page
         if method == "POST" and path == "/api/auth/credentials/verify-code":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             ctx.credential_service.verify_code(
                 user_id=user.user_id,
                 code=body.get("code", ""),
@@ -535,12 +602,13 @@ def handle_api_request(
 
         # Step 2 (Clean Page - Email): Change email using verified code
         if method == "POST" and path == "/api/auth/credentials/change-email":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             updated_user = ctx.credential_service.change_email(
                 user_id=user.user_id,
                 code=body.get("code", ""),
                 new_email=body.get("new_email", ""),
             )
+            ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "כתובת האימייל עודכנה בהצלחה!",
@@ -549,13 +617,14 @@ def handle_api_request(
 
         # Step 2 (Clean Page - Password): Change password using verified code
         if method == "POST" and path == "/api/auth/credentials/change-password":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             updated_user = ctx.credential_service.change_password(
                 user_id=user.user_id,
                 code=body.get("code", ""),
                 new_password=body.get("new_password", ""),
                 confirm_new_password=body.get("confirm_new_password", ""),
             )
+            ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "הסיסמה עודכנה בהצלחה!",
@@ -563,11 +632,12 @@ def handle_api_request(
             }
 
         if method == "POST" and path == "/api/auth/credentials/delete-account":
-            user = ctx.account_service.get_authenticated_user(token)
+            user = ctx.get_cached_authenticated_user(token)
             ctx.credential_service.delete_account(
                 user_id=user.user_id,
                 code=body.get("code", ""),
             )
+            ctx.invalidate_auth_cache(user_id=user.user_id)
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "החשבון נמחק לצמיתות.",
@@ -600,27 +670,54 @@ def handle_api_request(
 
 
 def create_request_handler(ctx: UserAccountsAppContext):
+    static_cache_lock = threading.Lock()
+    static_cache: Dict[str, Tuple[Tuple[float, int], bytes, bytes]] = {}
+
     class UserAccountsHTTPRequestHandler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def _accepts_gzip(self) -> bool:
+            return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
+
         def _send_json(self, status_code: int, payload: Dict[str, Any]) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            use_gzip = len(raw) > 1024 and self._accepts_gzip()
+            body_bytes = gzip.compress(raw, compresslevel=5) if use_gzip else raw
             self.send_response(status_code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
-            self.send_header("Content-Length", str(len(raw)))
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(body_bytes)))
             self.end_headers()
-            self.wfile.write(raw)
+            self.wfile.write(body_bytes)
 
         def _serve_static(self, rel_path: str, content_type: str) -> None:
             full_path = os.path.join(FRONTEND_DIR, rel_path)
             if not os.path.isfile(full_path):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
-            with open(full_path, "rb") as f:
-                content = f.read()
+            st = os.stat(full_path)
+            sig = (st.st_mtime, st.st_size)
+            with static_cache_lock:
+                cached = static_cache.get(rel_path)
+                if cached is not None and cached[0] == sig:
+                    raw, compressed = cached[1], cached[2]
+                else:
+                    with open(full_path, "rb") as f:
+                        raw = f.read()
+                    compressed = gzip.compress(raw, compresslevel=5) if len(raw) > 1024 else b""
+                    static_cache[rel_path] = (sig, raw, compressed)
+            use_gzip = bool(compressed) and self._accepts_gzip()
+            body_bytes = compressed if use_gzip else raw
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
-            self.send_header("Content-Length", str(len(content)))
+            if use_gzip:
+                self.send_header("Content-Encoding", "gzip")
+                self.send_header("Vary", "Accept-Encoding")
+            self.send_header("Content-Length", str(len(body_bytes)))
             self.end_headers()
-            self.wfile.write(content)
+            self.wfile.write(body_bytes)
 
         def _extract_bearer_token(self) -> Optional[str]:
             auth_header = self.headers.get("Authorization", "")
