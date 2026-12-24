@@ -743,6 +743,15 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 return
             st = os.stat(full_path)
             sig = (st.st_mtime, st.st_size)
+            etag = f'"{int(st.st_mtime_ns)}-{st.st_size}"'
+            if_none_match = (self.headers.get("If-None-Match") or "").strip()
+            if if_none_match == etag:
+                self.send_response(HTTPStatus.NOT_MODIFIED)
+                self.send_header("ETag", etag)
+                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             with static_cache_lock:
                 cached = static_cache.get(rel_path)
                 if cached is not None and cached[0] == sig:
@@ -756,6 +765,8 @@ def create_request_handler(ctx: UserAccountsAppContext):
             body_bytes = compressed if use_gzip else raw
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
+            self.send_header("ETag", etag)
+            self.send_header("Cache-Control", "no-cache")
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
