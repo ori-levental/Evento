@@ -775,7 +775,7 @@ async function loadVendors() {
         <div class="vendor-row ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"}" data-vendor-id="${v.vendor_id}">
             <div class="vendor-main">
                 <label class="vendor-select-pill ${isSelected ? "is-selected" : ""}" title="${isSelected ? "ספק נבחר — נכלל בחישוב העלויות" : "הצעת מחיר בלבד — סמן כדי לבחור ולהכניס לתקציב"}">
-                    <input type="checkbox" class="vendor-select-checkbox" ${isSelected ? "checked" : ""} ${readOnly ? "disabled" : ""} onchange="toggleVendorSelected('${v.vendor_id}', this.checked)">
+                    <input type="checkbox" class="vendor-select-checkbox" ${isSelected ? "checked" : ""} ${readOnly ? "disabled" : ""} onchange="toggleVendorSelected('${v.vendor_id}', this.checked, this)">
                     <span>${isSelected ? "✓ נבחר" : "בחר לתקציב"}</span>
                 </label>
                 <span class="role-pill">${escapeHtml(VENDOR_CATEGORY_LABELS[v.category] || v.category)}</span>
@@ -786,10 +786,11 @@ async function loadVendors() {
             </div>
             <div class="vendor-money">
                 <span>הצעה: <strong>${formatShekels(v.quoted_price)}</strong></span>
+                ${isSelected ? `
                 <span>יתרה: <strong class="${owes ? "balance" : "paid"}">${formatShekels(v.balance_due)}</strong></span>
                 <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום" ${readOnly ? "disabled" : ""}>
                     ${Object.entries(PAYMENT_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === v.payment_status ? "selected" : ""}>${label}</option>`).join("")}
-                </select>
+                </select>` : `<span class="vendor-quote-badge">הצעה בלבד · לא בתקציב</span>`}
             </div>
             ${readOnly ? "" : `
             <div class="vendor-actions">
@@ -862,12 +863,17 @@ async function updateVendorStatus(vendorId, status) {
     await loadVendors();
 }
 
-async function toggleVendorSelected(vendorId, isSelected) {
+async function toggleVendorSelected(vendorId, isSelected, checkboxEl = null) {
+    if (checkboxEl) checkboxEl.disabled = true;
     const { data } = await apiRequest("/api/vendors/update", "POST", {
         vendor_id: vendorId,
         is_selected: Boolean(isSelected),
     });
-    if (!data.ok) showAlert(data.error, "error");
+    if (!data.ok) {
+        showAlert(data.error || "שגיאה בעדכון בחירת הספק.", "error");
+    } else if (data.vendor && Boolean(data.vendor.is_selected) !== Boolean(isSelected)) {
+        showAlert("השרת לא שמר את בחירת הספק — יש להפעיל מחדש את השרת.", "error");
+    }
     await loadVendors();
 }
 
