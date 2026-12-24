@@ -3,6 +3,7 @@ let currentUser = null;
 let pendingChangeMode = ""; // "email" or "password"
 let verifiedCode = "";
 let currentOverviewEvent = null;
+let currentOverviewAccessLevel = "owner";
 let cachedOrganizerEvents = [];
 
 const ALL_VIEWS = [
@@ -496,27 +497,49 @@ async function loadEvents() {
         return;
     }
 
-    // Build curved cobalt spotlight banner for the nearest upcoming event
+    // Build curved cobalt spotlight banner for the nearest upcoming event (or most recent past event)
     if (spotlightEl) {
-        const sorted = [...cachedOrganizerEvents].sort((a, b) => (a.event_date || "").localeCompare(b.event_date || ""));
-        const feat = sorted[0];
-        let daysLeft = "";
+        const todayIso = new Date().toISOString().slice(0, 10);
+        const upcoming = cachedOrganizerEvents
+            .filter((ev) => (ev.event_date || "") >= todayIso)
+            .sort((a, b) => (a.event_date || "").localeCompare(b.event_date || ""));
+        const past = cachedOrganizerEvents
+            .filter((ev) => (ev.event_date || "") < todayIso)
+            .sort((a, b) => (b.event_date || "").localeCompare(a.event_date || ""));
+        const feat = upcoming[0] || past[0];
+        let countdownHtml = "";
+        let tagPrefix = "האירוע הקרוב שלך";
         if (feat && feat.event_date) {
             const diff = Math.ceil((new Date(feat.event_date + "T00:00:00") - new Date()) / 86400000);
-            daysLeft = diff >= 0 ? String(diff) : "0";
+            if (diff > 0) {
+                countdownHtml = `
+                <div class="countdown-bubble">
+                    <span class="num">${diff}</span>
+                    <span class="lbl">ימים נותרו</span>
+                </div>`;
+            } else if (diff === 0) {
+                countdownHtml = `
+                <div class="countdown-bubble">
+                    <span class="num">היום</span>
+                    <span class="lbl">בהצלחה!</span>
+                </div>`;
+            } else {
+                tagPrefix = "אירוע אחרון שהתקיים";
+                countdownHtml = `
+                <div class="countdown-bubble">
+                    <span class="num">✓</span>
+                    <span class="lbl">האירוע התקיים</span>
+                </div>`;
+            }
         }
         spotlightEl.innerHTML = feat ? `
             <div class="spotlight-event" onclick="openOverview('${feat.event_id}')">
                 <div>
-                    <span class="spotlight-tag">האירוע הקרוב שלך · ${feat.event_type}</span>
+                    <span class="spotlight-tag">${tagPrefix} · ${feat.event_type}</span>
                     <h3>${feat.name}</h3>
                     <div class="spotlight-meta">${feat.event_date} · ${feat.expected_attendees} משתתפים מתוכננים</div>
                 </div>
-                ${daysLeft !== "" ? `
-                <div class="countdown-bubble">
-                    <span class="num">${daysLeft}</span>
-                    <span class="lbl">ימים נותרו</span>
-                </div>` : ""}
+                ${countdownHtml}
                 <svg class="spotlight-wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
                     <path d="M0,30 C300,60 600,0 900,32 C1050,48 1140,26 1200,18 L1200,60 L0,60 Z" fill="#ffffff"></path>
                 </svg>
@@ -608,6 +631,26 @@ async function loadSharedEventsIntoDashboard(organizerId) {
         .join("");
 }
 
+function isReadOnlyViewer() {
+    return currentOverviewAccessLevel === "viewer";
+}
+
+function applyOverviewPermissions(accessLevel) {
+    currentOverviewAccessLevel = accessLevel || "owner";
+    const canEdit = currentOverviewAccessLevel === "owner" || currentOverviewAccessLevel === "co_organizer";
+    const isOwner = currentOverviewAccessLevel === "owner";
+    const toggle = (id, visible) => {
+        const el = document.getElementById(id);
+        if (el) el.classList.toggle("hidden", !visible);
+    };
+    toggle("overview-edit-btn", canEdit);
+    toggle("overview-delete-btn", isOwner);
+    toggle("vendor-add-btn", canEdit);
+    toggle("guest-add-btn", canEdit);
+    toggle("task-add-btn", canEdit);
+    toggle("ai-clear-btn", canEdit);
+}
+
 async function openOverview(eventId) {
     hideAlert();
     const organizerId = getActiveOrganizerEmail();
@@ -621,6 +664,7 @@ async function openOverview(eventId) {
     }
 
     currentOverviewEvent = data.event;
+    applyOverviewPermissions(data.access_level || "owner");
     document.getElementById("overview-badge").textContent = currentOverviewEvent.event_type;
     document.getElementById("overview-name").textContent = currentOverviewEvent.name;
     document.getElementById("overview-date").textContent = currentOverviewEvent.event_date;
@@ -736,14 +780,15 @@ async function loadVendors() {
             <div class="vendor-money">
                 <span>הצעה: <strong>${formatShekels(v.quoted_price)}</strong></span>
                 <span>יתרה: <strong class="${owes ? "balance" : "paid"}">${formatShekels(v.balance_due)}</strong></span>
-                <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום">
+                <select class="status-select status-${v.payment_status}" onchange="updateVendorStatus('${v.vendor_id}', this.value)" aria-label="סטטוס תשלום" ${isReadOnlyViewer() ? "disabled" : ""}>
                     ${Object.entries(PAYMENT_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === v.payment_status ? "selected" : ""}>${label}</option>`).join("")}
                 </select>
             </div>
+            ${isReadOnlyViewer() ? "" : `
             <div class="vendor-actions">
                 <button type="button" class="btn btn-outline btn-sm" onclick="openVendorForm('${v.vendor_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteVendor('${v.vendor_id}')">מחק</button>
-            </div>
+            </div>`}
         </div>`;
     }).join("");
 }
@@ -872,6 +917,18 @@ async function loadGuests() {
     document.getElementById("gs-pending").textContent = s.pending;
     document.getElementById("gs-headcount").textContent = s.confirmed_headcount;
 
+    const capWarn = document.getElementById("guest-capacity-warning");
+    if (capWarn && currentOverviewEvent) {
+        const expected = Number(currentOverviewEvent.expected_attendees || 0);
+        if (expected > 0 && s.confirmed_headcount > expected) {
+            capWarn.textContent = `⚠️ חריגת קיבולת: ${s.confirmed_headcount} משתתפים מאושרים לעומת ${expected} מתוכננים (+${s.confirmed_headcount - expected}).`;
+            capWarn.classList.remove("hidden");
+        } else {
+            capWarn.textContent = "";
+            capWarn.classList.add("hidden");
+        }
+    }
+
     if (cachedGuests.length === 0) {
         container.innerHTML = `<div class="empty-state">אין מוזמנים להצגה. לחץ על "+ הוסף מוזמן" כדי להתחיל.</div>`;
         return;
@@ -888,17 +945,48 @@ async function loadGuests() {
             </div>
             <div class="vendor-money">
                 <span>מלווים: <strong>+${g.plus_ones}</strong></span>
-                <select class="status-select" onchange="updateGuestStatus('${g.guest_id}', this.value)" aria-label="סטטוס RSVP">
+                <select class="status-select" onchange="updateGuestStatus('${g.guest_id}', this.value)" aria-label="סטטוס RSVP" ${isReadOnlyViewer() ? "disabled" : ""}>
                     ${Object.entries(RSVP_LABELS).map(([k, label]) => `<option value="${k}" ${k === g.rsvp_status ? "selected" : ""}>${label}</option>`).join("")}
                 </select>
             </div>
             <div class="vendor-actions">
                 <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
+                ${isReadOnlyViewer() ? "" : `
                 <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>`}
             </div>
         </div>`;
     }).join("");
+}
+
+function exportGuestsCsv() {
+    if (!cachedGuests || cachedGuests.length === 0) {
+        showAlert("אין מוזמנים לייצוא.", "error");
+        return;
+    }
+    const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const header = ["שם", "אימייל", "טלפון", "סטטוס RSVP", "מלווים", "הערות תזונה"].map(csvCell).join(",");
+    const rows = cachedGuests.map((g) => [
+        g.name,
+        g.email,
+        g.phone,
+        RSVP_LABELS[g.rsvp_status] || g.rsvp_status,
+        g.plus_ones,
+        g.dietary_notes,
+    ].map(csvCell).join(","));
+    const csvContent = "\uFEFF" + [header, ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = (currentOverviewEvent && currentOverviewEvent.name ? currentOverviewEvent.name : "guests")
+        .replace(/[^\w\u0590-\u05FF-]+/g, "_");
+    a.href = url;
+    a.download = `evento_guests_${safeName}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showAlert(`יוצאו ${cachedGuests.length} מוזמנים לקובץ CSV.`, "success");
 }
 
 function openGuestForm(guestId = "") {
@@ -1052,14 +1140,15 @@ async function loadTasks() {
                 ${t.notes ? `<span class="muted-text vendor-notes">${escapeHtml(t.notes)}</span>` : ""}
             </div>
             <div class="vendor-money">
-                <select class="status-select" onchange="updateTaskStatus('${t.task_id}', this.value)" aria-label="סטטוס משימה">
+                <select class="status-select" onchange="updateTaskStatus('${t.task_id}', this.value)" aria-label="סטטוס משימה" ${isReadOnlyViewer() ? "disabled" : ""}>
                     ${Object.entries(TASK_STATUS_LABELS).map(([k, label]) => `<option value="${k}" ${k === t.status ? "selected" : ""}>${label}</option>`).join("")}
                 </select>
             </div>
+            ${isReadOnlyViewer() ? "" : `
             <div class="vendor-actions">
                 <button type="button" class="btn btn-outline btn-sm" onclick="openTaskForm('${t.task_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteTask('${t.task_id}')">מחק</button>
-            </div>
+            </div>`}
         </div>`).join("");
 }
 

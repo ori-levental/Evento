@@ -336,8 +336,8 @@
                     </div>
                 </div>
                 <div class="ov-hero-actions">
-                    <button type="button" class="ov-hero-btn" onclick="openEditFromOverview()">עריכה</button>
-                    <button type="button" class="ov-hero-btn ov-hero-danger" onclick="deleteFromOverview()">מחיקה</button>
+                    <button type="button" id="overview-edit-btn" class="ov-hero-btn" onclick="openEditFromOverview()">עריכה</button>
+                    <button type="button" id="overview-delete-btn" class="ov-hero-btn ov-hero-danger" onclick="deleteFromOverview()">מחיקה</button>
                     <button type="button" class="ov-hero-btn ov-hero-back" onclick="showEventsDashboard()">← חזרה</button>
                 </div>
             </div>
@@ -445,6 +445,7 @@
                             <option value="pending">ממתין</option>
                             <option value="declined">לא מגיע</option>
                         </select>
+                        <button type="button" id="guest-export-btn" class="btn btn-outline" onclick="exportGuestsCsv()">ייצוא CSV</button>
                         <button type="button" id="guest-add-btn" class="btn btn-primary" onclick="openGuestForm()">+ הוסף מוזמן</button>
                     </div>
                 </div>
@@ -455,6 +456,7 @@
                     <div class="detail-box"><span class="detail-label">ממתינים</span><strong id="gs-pending">0</strong></div>
                     <div class="detail-box"><span class="detail-label">סה״כ משתתפים מאושרים</span><strong id="gs-headcount">0</strong></div>
                 </div>
+                <div id="guest-capacity-warning" class="alert error hidden" style="margin-bottom:12px;"></div>
 
                 <form id="guest-form" class="vendor-form hidden" onsubmit="handleSaveGuest(event)">
                     <input type="hidden" id="guest-id">
@@ -572,7 +574,7 @@
                         <h3>עוזר תכנון חכם</h3>
                         <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע (מצב קריאה והמלצה בלבד).</p>
                     </div>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="handleClearAiHistory()">נקה שיחה</button>
+                    <button type="button" id="ai-clear-btn" class="btn btn-outline btn-sm" onclick="handleClearAiHistory()">נקה שיחה</button>
                 </div>
 
                 <div class="ai-quick-actions">
