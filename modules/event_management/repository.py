@@ -36,6 +36,16 @@ class EventRepository:
             return True
         return False
 
+    def reassign_organizer(self, old_email: str, new_email: str) -> int:
+        old_clean = old_email.strip().lower()
+        new_clean = new_email.strip().lower()
+        count = 0
+        for ev in self._events_by_id.values():
+            if ev.organizer_id.strip().lower() == old_clean:
+                ev.organizer_id = new_clean
+                count += 1
+        return count
+
 
 class SQLiteEventRepository(EventRepository):
     """SQLite-backed repository for persistent storage of Event entities."""
@@ -116,4 +126,12 @@ class SQLiteEventRepository(EventRepository):
                 "DELETE FROM events WHERE event_id = ?", (event_id,)
             )
             return cur.rowcount > 0
+
+    def reassign_organizer(self, old_email: str, new_email: str) -> int:
+        with self.conn:
+            cur = self.conn.execute(
+                "UPDATE events SET organizer_id = ? WHERE LOWER(organizer_id) = LOWER(?)",
+                (new_email.strip().lower(), old_email.strip().lower()),
+            )
+            return cur.rowcount
 
