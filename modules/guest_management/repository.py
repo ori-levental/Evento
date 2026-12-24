@@ -45,6 +45,12 @@ class GuestRepository:
     def delete_guest(self, guest_id: str) -> bool:
         return self._guests.pop(guest_id, None) is not None
 
+    def delete_by_event(self, event_id: str) -> int:
+        keys = [k for k, g in self._guests.items() if g.event_id == event_id]
+        for k in keys:
+            del self._guests[k]
+        return len(keys)
+
 
 class SQLiteGuestRepository(GuestRepository):
     def __init__(self, db_path: str = "evento_guests.db") -> None:
@@ -163,3 +169,8 @@ class SQLiteGuestRepository(GuestRepository):
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM guests WHERE guest_id = ?", (guest_id,))
             return cur.rowcount > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM guests WHERE event_id = ?", (event_id,))
+            return cur.rowcount
