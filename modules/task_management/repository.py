@@ -35,6 +35,12 @@ class TaskRepository:
     def delete_task(self, task_id: str) -> bool:
         return self._tasks.pop(task_id, None) is not None
 
+    def delete_by_event(self, event_id: str) -> int:
+        keys = [k for k, t in self._tasks.items() if t.event_id == event_id]
+        for k in keys:
+            del self._tasks[k]
+        return len(keys)
+
 
 class SQLiteTaskRepository(TaskRepository):
     def __init__(self, db_path: str = "evento_tasks.db") -> None:
@@ -139,3 +145,8 @@ class SQLiteTaskRepository(TaskRepository):
         with self._connect() as conn:
             cur = conn.execute("DELETE FROM event_tasks WHERE task_id = ?", (task_id,))
             return cur.rowcount > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM event_tasks WHERE event_id = ?", (event_id,))
+            return cur.rowcount
