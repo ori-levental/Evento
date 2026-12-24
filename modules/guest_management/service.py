@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime
 from typing import Any, Callable, Dict, List, Optional
 
+from .importer import parse_guest_spreadsheet
 from .models import RSVP_STATUSES, Guest
 from .repository import GuestRepository
 from .validators import (
@@ -228,6 +229,35 @@ class GuestManagementService:
         if rsvp_status and rsvp_status not in RSVP_STATUSES:
             raise GuestValidationError(["סטטוס הסינון אינו תקין."])
         return self.repository.list_by_event(event_id.strip(), rsvp_status or None, search)
+
+    def import_guests(
+        self,
+        event_id: str,
+        user_id: str,
+        filename: str,
+        raw_bytes: bytes,
+    ) -> Dict[str, Any]:
+        """
+        Imports guests from an uploaded .xlsx or .csv file into the given event.
+        Validates each row independently so valid guests are imported while duplicate
+        or malformed rows are skipped and reported by row number.
+        """
+        self._require(event_id, user_id, "edit")
+        parsed_rows = parse_guest_spreadsheet(filename, raw_bytes)
+        imported: List[Guest] = []
+        row_errors: List[str] = []
+        for row_num, fields in parsed_rows:
+            try:
+                guest = self.add_guest(event_id, user_id, **fields)
+                imported.append(guest)
+            except GuestValidationError as exc:
+                row_errors.append(f"שורה {row_num}: {'; '.join(exc.errors)}")
+        return {
+            "imported_count": len(imported),
+            "skipped_count": len(row_errors),
+            "errors": row_errors,
+            "guests": imported,
+        }
 
     # ---------- Public Guest RSVP Portal (No login required — Epic #21) ----------
     def get_public_rsvp(self, rsvp_token: str) -> Guest:

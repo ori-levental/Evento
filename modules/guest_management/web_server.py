@@ -2,6 +2,7 @@
 JSON API for Guest Management (/api/guests/*) and Public RSVP Portal (/api/rsvp/*).
 """
 
+import base64
 import os
 import sys
 from http import HTTPStatus
@@ -133,6 +134,32 @@ def handle_api_request(
                 "ok": True,
                 "message": "פרטי המוזמן עודכנו.",
                 "guest": serialize_guest(guest),
+            }
+
+        if method == "POST" and path == "/api/guests/import":
+            b64_content = str(body.get("content_base64") or "").strip()
+            if not b64_content:
+                raise GuestValidationError(["לא התקבל תוכן קובץ לייבוא."])
+            try:
+                raw_bytes = base64.b64decode(b64_content)
+            except Exception:
+                raise GuestValidationError(["תוכן הקובץ שהועלה אינו מקודד באופן תקין."])
+            result = ctx.service.import_guests(
+                event_id=body.get("event_id", ""),
+                user_id=user_id,
+                filename=str(body.get("filename") or ""),
+                raw_bytes=raw_bytes,
+            )
+            msg = f"יובאו {result['imported_count']} מוזמנים בהצלחה."
+            if result["skipped_count"] > 0:
+                msg += f" ({result['skipped_count']} שורות דולגו)"
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": msg,
+                "imported_count": result["imported_count"],
+                "skipped_count": result["skipped_count"],
+                "errors": result["errors"],
+                "guests": [serialize_guest(g) for g in result["guests"]],
             }
 
         if method == "POST" and path == "/api/guests/delete":
