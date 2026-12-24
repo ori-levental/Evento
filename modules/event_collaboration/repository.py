@@ -47,6 +47,36 @@ class CollaborationRepository:
         del self._records[existing.collaboration_id]
         return True
 
+    def delete_by_event(self, event_id: str) -> int:
+        clean_event = event_id.strip()
+        keys = [k for k, r in self._records.items() if r.event_id == clean_event]
+        for k in keys:
+            del self._records[k]
+        return len(keys)
+
+    def delete_by_collaborator_email(self, collaborator_email: str) -> int:
+        clean_email = collaborator_email.strip().lower()
+        keys = [k for k, r in self._records.items() if r.collaborator_email.lower() == clean_email]
+        for k in keys:
+            del self._records[k]
+        return len(keys)
+
+    def update_email_references(self, old_email: str, new_email: str) -> int:
+        old_clean = old_email.strip().lower()
+        new_clean = new_email.strip().lower()
+        updated = 0
+        for rec in self._records.values():
+            changed = False
+            if rec.owner_organizer_id.lower() == old_clean:
+                rec.owner_organizer_id = new_clean
+                changed = True
+            if rec.collaborator_email.lower() == old_clean:
+                rec.collaborator_email = new_clean
+                changed = True
+            if changed:
+                updated += 1
+        return updated
+
 
 class SQLiteCollaborationRepository(CollaborationRepository):
     """SQLite-backed repository for persistent storage of EventCollaborator entities."""
@@ -133,4 +163,34 @@ class SQLiteCollaborationRepository(CollaborationRepository):
                 (event_id.strip(), collaborator_email.strip()),
             )
             return cur.rowcount > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM event_collaborators WHERE event_id = ?",
+                (event_id.strip(),),
+            )
+            return cur.rowcount
+
+    def delete_by_collaborator_email(self, collaborator_email: str) -> int:
+        with self.conn:
+            cur = self.conn.execute(
+                "DELETE FROM event_collaborators WHERE LOWER(collaborator_email) = LOWER(?)",
+                (collaborator_email.strip(),),
+            )
+            return cur.rowcount
+
+    def update_email_references(self, old_email: str, new_email: str) -> int:
+        old_clean = old_email.strip().lower()
+        new_clean = new_email.strip().lower()
+        with self.conn:
+            c1 = self.conn.execute(
+                "UPDATE event_collaborators SET owner_organizer_id = ? WHERE LOWER(owner_organizer_id) = LOWER(?)",
+                (new_clean, old_clean),
+            )
+            c2 = self.conn.execute(
+                "UPDATE event_collaborators SET collaborator_email = ? WHERE LOWER(collaborator_email) = LOWER(?)",
+                (new_clean, old_clean),
+            )
+            return c1.rowcount + c2.rowcount
 
