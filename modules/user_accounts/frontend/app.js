@@ -937,7 +937,7 @@ async function loadGuests() {
     }
     container.innerHTML = cachedGuests.map((g) => {
         const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
-        const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "∞";
+        const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "ללא הגבלה";
         const splitSummary = `✅ ${g.attending_count ?? g.headcount ?? 0} · ❓ ${g.maybe_count ?? 0} · ❌ ${g.declined_count ?? 0}`;
         return `
         <div class="vendor-row">
@@ -1008,7 +1008,6 @@ function openGuestForm(guestId = "") {
     document.getElementById("guest-status").value = g ? g.rsvp_status : "pending";
     const maxInput = document.getElementById("guest-max-guests");
     if (maxInput) maxInput.value = g && g.max_guests !== null && g.max_guests !== undefined ? g.max_guests : "";
-    document.getElementById("guest-plus-ones").value = g ? g.plus_ones : 0;
     document.getElementById("guest-dietary").value = g ? g.dietary_notes : "";
     document.getElementById("guest-save-btn").textContent = g ? "עדכן מוזמן" : "שמור מוזמן";
     form.classList.remove("hidden");
@@ -1034,7 +1033,6 @@ async function handleSaveGuest(event) {
         phone: document.getElementById("guest-phone").value,
         rsvp_status: document.getElementById("guest-status").value,
         max_guests: maxRaw === "" ? null : parseInt(maxRaw, 10),
-        plus_ones: parseInt(document.getElementById("guest-plus-ones").value || "0", 10),
         dietary_notes: document.getElementById("guest-dietary").value,
     };
     let endpoint = "/api/guests/create";
@@ -1118,7 +1116,7 @@ async function openPublicRsvpPortal(token) {
     if (badgeEl) {
         badgeEl.textContent = currentPublicRsvpMaxGuests !== null
             ? `מכסת נפשות להזמנה זו: עד ${currentPublicRsvpMaxGuests} נפשות (ניתן לפצל בין מגיעים, לא יודעים ולא מגיעים, או למלא חלקית).`
-            : "מכסת נפשות להזמנה זו: ללא הגבלה (∞) — ניתן לפצל בחופשיות בין מגיעים, לא יודעים ולא מגיעים.";
+            : "מכסת נפשות להזמנה זו: ללא הגבלה — ניתן לפצל בחופשיות בין מגיעים, לא יודעים ולא מגיעים.";
     }
 
     const attEl = document.getElementById("rsvp-attending-count");
