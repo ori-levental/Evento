@@ -80,16 +80,32 @@ class SQLiteGuestRepository(GuestRepository):
                     plus_ones INTEGER NOT NULL DEFAULT 0,
                     dietary_notes TEXT NOT NULL DEFAULT '',
                     rsvp_token TEXT NOT NULL UNIQUE,
+                    max_guests INTEGER,
+                    attending_count INTEGER NOT NULL DEFAULT 0,
+                    declined_count INTEGER NOT NULL DEFAULT 0,
+                    maybe_count INTEGER NOT NULL DEFAULT 0,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
                 """
             )
+            existing_cols = {row["name"] for row in conn.execute("PRAGMA table_info(guests)").fetchall()}
+            migrations = (
+                ("max_guests", "INTEGER"),
+                ("attending_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("declined_count", "INTEGER NOT NULL DEFAULT 0"),
+                ("maybe_count", "INTEGER NOT NULL DEFAULT 0"),
+            )
+            for col_name, col_def in migrations:
+                if col_name not in existing_cols:
+                    conn.execute(f"ALTER TABLE guests ADD COLUMN {col_name} {col_def}")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_guests_event ON guests (event_id)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_guests_token ON guests (rsvp_token)")
 
     @staticmethod
     def _row_to_guest(row: sqlite3.Row) -> Guest:
+        keys = set(row.keys())
+        raw_max = row["max_guests"] if "max_guests" in keys else None
         return Guest(
             guest_id=row["guest_id"],
             event_id=row["event_id"],
@@ -101,6 +117,10 @@ class SQLiteGuestRepository(GuestRepository):
             plus_ones=int(row["plus_ones"]),
             dietary_notes=row["dietary_notes"],
             rsvp_token=row["rsvp_token"],
+            max_guests=int(raw_max) if raw_max is not None else None,
+            attending_count=int(row["attending_count"]) if "attending_count" in keys else 0,
+            declined_count=int(row["declined_count"]) if "declined_count" in keys else 0,
+            maybe_count=int(row["maybe_count"]) if "maybe_count" in keys else 0,
             created_at=datetime.fromisoformat(row["created_at"]),
             updated_at=datetime.fromisoformat(row["updated_at"]),
         )
@@ -113,8 +133,10 @@ class SQLiteGuestRepository(GuestRepository):
                     """
                     INSERT OR REPLACE INTO guests (
                         guest_id, event_id, created_by, name, email, phone,
-                        rsvp_status, plus_ones, dietary_notes, rsvp_token, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        rsvp_status, plus_ones, dietary_notes, rsvp_token,
+                        max_guests, attending_count, declined_count, maybe_count,
+                        created_at, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         guest.guest_id,
@@ -127,6 +149,10 @@ class SQLiteGuestRepository(GuestRepository):
                         guest.plus_ones,
                         guest.dietary_notes,
                         guest.rsvp_token,
+                        guest.max_guests,
+                        int(guest.attending_count),
+                        int(guest.declined_count),
+                        int(guest.maybe_count),
                         guest.created_at.isoformat(),
                         guest.updated_at.isoformat(),
                     ),
