@@ -867,15 +867,6 @@ async function deleteVendor(vendorId) {
 
 let cachedAiMessages = [];
 
-function scrollToSection(sectionId) {
-    const el = document.getElementById(sectionId);
-    if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
-}
-
-function scrollToAiSection() {
-    scrollToSection("ai-assistant-section");
-}
-
 /* ==========================================================
    GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6 - EPICS #1 & #21)
    ========================================================== */
