@@ -213,6 +213,6 @@ Test suites included:
 * LinkedIn: [linkedin.com/in/ori-levental](https://www.linkedin.com/in/ori-levental)
 * GitHub: [@ori-levental](https://github.com/ori-levental)
 
-**Alon Greenstein** *(Scrum Master)*  
+**Alon Greenstein**  
 **Daniel Bar**  
 **Shmuel Zaga**
