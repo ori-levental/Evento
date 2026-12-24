@@ -54,6 +54,29 @@ class GuestManagementService:
         self._require(guest.event_id, user_id, need)
         return guest
 
+    @staticmethod
+    def _normalize_phone(phone: str) -> str:
+        return "".join(ch for ch in (phone or "") if ch.isdigit())
+
+    def _ensure_no_duplicate_contact(
+        self,
+        event_id: str,
+        email: str,
+        phone: str,
+        exclude_guest_id: Optional[str] = None,
+    ) -> None:
+        clean_email = email.strip().lower()
+        clean_phone = self._normalize_phone(phone)
+        if not clean_email and not clean_phone:
+            return
+        for existing in self.repository.list_by_event(event_id.strip()):
+            if exclude_guest_id and existing.guest_id == exclude_guest_id:
+                continue
+            if clean_email and existing.email.strip().lower() == clean_email:
+                raise GuestValidationError(["מוזמן עם כתובת אימייל זו כבר קיים ברשימת המוזמנים של האירוע."])
+            if clean_phone and self._normalize_phone(existing.phone) == clean_phone:
+                raise GuestValidationError(["מוזמן עם מספר טלפון זה כבר קיים ברשימת המוזמנים של האירוע."])
+
     def add_guest(self, event_id: str, user_id: str, **fields: Any) -> Guest:
         self._require(event_id, user_id, "edit")
         name = str(fields.get("name") or "")
@@ -69,6 +92,7 @@ class GuestManagementService:
             plus_ones=fields.get("plus_ones", 0),
             dietary_notes=dietary_notes,
         )
+        self._ensure_no_duplicate_contact(event_id, email, phone)
         now = datetime.utcnow()
         guest = Guest(
             guest_id=str(uuid.uuid4()),
@@ -110,6 +134,7 @@ class GuestManagementService:
             plus_ones=plus_raw,
             dietary_notes=dietary_notes,
         )
+        self._ensure_no_duplicate_contact(guest.event_id, email, phone, exclude_guest_id=guest.guest_id)
         guest.name = name.strip()
         guest.email = email.strip().lower()
         guest.phone = phone.strip()
