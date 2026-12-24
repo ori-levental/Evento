@@ -58,6 +58,7 @@ class SupabaseUserRepository(UserRepository):
                 "created_at": user.created_at.isoformat(),
             },
             on_conflict="user_id",
+            return_representation=False,
         )
         return user
 
@@ -89,6 +90,7 @@ class SupabaseUserRepository(UserRepository):
                 "used": bool(reset_code.used),
             },
             on_conflict="email",
+            return_representation=False,
         )
 
     def get_reset_code(self, email: str) -> Optional[PasswordResetCode]:
@@ -115,6 +117,7 @@ class SupabaseUserRepository(UserRepository):
                 "is_active": bool(session.is_active),
             },
             on_conflict="session_token",
+            return_representation=False,
         )
         return session
 
@@ -132,7 +135,7 @@ class SupabaseUserRepository(UserRepository):
         )
 
     def invalidate_user_sessions(self, user_id: str) -> None:
-        self.client.patch("user_sessions", {"user_id": f"eq.{user_id}"}, {"is_active": False})
+        self.client.patch("user_sessions", {"user_id": f"eq.{user_id}"}, {"is_active": False}, return_representation=False)
 
 
 class SupabaseEventRepository(EventRepository):
@@ -167,6 +170,7 @@ class SupabaseEventRepository(EventRepository):
                 "updated_at": event.updated_at.isoformat(),
             },
             on_conflict="event_id",
+            return_representation=False,
         )
         return event
 
@@ -215,6 +219,7 @@ class SupabaseCollaborationRepository(CollaborationRepository):
                 "created_at": record.created_at.isoformat(),
             },
             on_conflict="collaboration_id",
+            return_representation=False,
         )
         return record
 
@@ -298,6 +303,7 @@ class SupabaseVendorRepository(VendorRepository):
                 "updated_at": vendor.updated_at.isoformat(),
             },
             on_conflict="vendor_id",
+            return_representation=False,
         )
         return vendor
 
@@ -347,6 +353,7 @@ class SupabaseAIRepository(AIRepository):
                 "created_at": message.created_at.isoformat(),
             },
             on_conflict="message_id",
+            return_representation=False,
         )
         return message
 
@@ -405,6 +412,7 @@ class SupabaseGuestRepository(GuestRepository):
                 "updated_at": guest.updated_at.isoformat(),
             },
             on_conflict="guest_id",
+            return_representation=False,
         )
         return guest
 
@@ -476,6 +484,7 @@ class SupabaseTaskRepository(TaskRepository):
                 "updated_at": task.updated_at.isoformat(),
             },
             on_conflict="task_id",
+            return_representation=False,
         )
         return task
 
