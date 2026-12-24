@@ -34,6 +34,12 @@ class VendorRepository:
     def delete_vendor(self, vendor_id: str) -> bool:
         return self._by_id.pop(vendor_id, None) is not None
 
+    def delete_by_event(self, event_id: str) -> int:
+        keys = [k for k, v in self._by_id.items() if v.event_id == event_id]
+        for k in keys:
+            del self._by_id[k]
+        return len(keys)
+
 
 class SQLiteVendorRepository(VendorRepository):
     """SQLite-backed repository for persistent storage of Vendor entities."""
@@ -119,3 +125,8 @@ class SQLiteVendorRepository(VendorRepository):
         with self._lock, self.conn:
             cur = self.conn.execute("DELETE FROM vendors WHERE vendor_id = ?", (vendor_id,))
             return cur.rowcount > 0
+
+    def delete_by_event(self, event_id: str) -> int:
+        with self._lock, self.conn:
+            cur = self.conn.execute("DELETE FROM vendors WHERE event_id = ?", (event_id,))
+            return cur.rowcount
