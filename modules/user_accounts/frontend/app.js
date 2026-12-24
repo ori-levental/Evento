@@ -55,14 +55,10 @@ function setNavbarVisible(isVisible) {
 }
 
 function setActiveNavTab(moduleName) {
-    const btnEvents = document.getElementById("nav-btn-events");
     const btnCollab = document.getElementById("nav-btn-collab");
     const btnAccount = document.getElementById("nav-btn-account");
-    if (!btnEvents || !btnCollab || !btnAccount) return;
-
-    btnEvents.classList.toggle("active", moduleName === "events");
-    btnCollab.classList.toggle("active", moduleName === "collab");
-    btnAccount.classList.toggle("active", moduleName === "account");
+    if (btnCollab) btnCollab.classList.toggle("active", moduleName === "collab");
+    if (btnAccount) btnAccount.classList.toggle("active", moduleName === "account");
 }
 
 function updateUserInfoInUI(user) {
@@ -986,11 +982,18 @@ async function loadGuests() {
                     ${readOnly ? "" : `<button type="button" class="btn btn-primary btn-sm guest-split-save" onclick="saveInlineGuestSplit('${g.guest_id}')" title="שמור עדכון כמות משתתפים" disabled>שמור</button>`}
                 </div>
             </div>
-            <div class="vendor-actions">
-                <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
+            <div class="vendor-actions guest-actions">
+                <div class="guest-action-group guest-share-group">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
+                    <button type="button" class="btn btn-whatsapp btn-sm" onclick="shareRsvpWhatsApp('${g.guest_id}')" title="${g.phone ? `שלח הזמנה בווטסאפ ל-${escapeHtml(g.phone)}` : "פתח ווטסאפ לשיתוף קישור ההזמנה"}">ווטסאפ</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="shareRsvpEmail('${g.guest_id}')" title="${g.email ? `שלח הזמנה במייל ל-${escapeHtml(g.email)}` : "פתח מייל לשיתוף קישור ההזמנה"}">מייל</button>
+                </div>
                 ${readOnly ? "" : `
-                <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
-                <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>`}
+                <span class="guest-actions-divider" aria-hidden="true"></span>
+                <div class="guest-action-group guest-manage-group">
+                    <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
+                    <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>
+                </div>`}
             </div>
         </div>`;
     }).join("");
@@ -1214,6 +1217,48 @@ function copyRsvpLink(token) {
         navigator.clipboard.writeText(url).catch(() => { });
     }
     showAlert(`קישור RSVP אישי הועתק: ${url}`, "success");
+}
+
+function _buildRsvpInviteMessage(guest) {
+    const url = `${window.location.origin}/?rsvp=${encodeURIComponent(guest.rsvp_token)}`;
+    const eventName = currentOverviewEvent?.name || "האירוע";
+    const eventDate = currentOverviewEvent?.event_date ? ` (${currentOverviewEvent.event_date})` : "";
+    const quotaLine = guest.max_guests !== null && guest.max_guests !== undefined
+        ? `\nההזמנה תקפה לעד ${guest.max_guests} נפשות.`
+        : "";
+    const subject = `הזמנה לאירוע: ${eventName}`;
+    const body = `שלום ${guest.name}!\nהוזמנת לאירוע "${eventName}"${eventDate}.${quotaLine}\nנשמח לאישור הגעה בקישור האישי שלך:\n${url}`;
+    return { url, subject, body };
+}
+
+function _normalizeWhatsAppPhone(phone) {
+    let digits = String(phone || "").replace(/\D+/g, "");
+    if (!digits) return "";
+    if (digits.startsWith("00")) digits = digits.slice(2);
+    if (digits.startsWith("0") && digits.length >= 9 && digits.length <= 10) {
+        digits = "972" + digits.slice(1);
+    }
+    return digits;
+}
+
+function shareRsvpWhatsApp(guestId) {
+    const g = cachedGuests.find((x) => x.guest_id === guestId);
+    if (!g) return;
+    const { body } = _buildRsvpInviteMessage(g);
+    const phone = _normalizeWhatsAppPhone(g.phone);
+    const waUrl = phone
+        ? `https://wa.me/${phone}?text=${encodeURIComponent(body)}`
+        : `https://wa.me/?text=${encodeURIComponent(body)}`;
+    window.open(waUrl, "_blank", "noopener,noreferrer");
+}
+
+function shareRsvpEmail(guestId) {
+    const g = cachedGuests.find((x) => x.guest_id === guestId);
+    if (!g) return;
+    const { subject, body } = _buildRsvpInviteMessage(g);
+    const params = new URLSearchParams({ view: "cm", fs: "1", su: subject, body });
+    if (g.email && g.email.trim()) params.set("to", g.email.trim());
+    window.open(`https://mail.google.com/mail/?${params.toString()}`, "_blank", "noopener,noreferrer");
 }
 
 function updateRsvpQuotaHint() {
