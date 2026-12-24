@@ -409,6 +409,7 @@ class SupabaseGuestRepository(GuestRepository):
 
     @staticmethod
     def _to_guest(row: Dict[str, Any]) -> Guest:
+        raw_max = row.get("max_guests")
         return Guest(
             guest_id=row["guest_id"],
             event_id=row["event_id"],
@@ -420,6 +421,10 @@ class SupabaseGuestRepository(GuestRepository):
             plus_ones=int(row.get("plus_ones", 0)),
             dietary_notes=row.get("dietary_notes", ""),
             rsvp_token=row["rsvp_token"],
+            max_guests=int(raw_max) if raw_max is not None else None,
+            attending_count=int(row.get("attending_count", 0)),
+            declined_count=int(row.get("declined_count", 0)),
+            maybe_count=int(row.get("maybe_count", 0)),
             created_at=_dt(row["created_at"]),
             updated_at=_dt(row["updated_at"]),
         )
@@ -438,6 +443,10 @@ class SupabaseGuestRepository(GuestRepository):
                 "plus_ones": int(guest.plus_ones),
                 "dietary_notes": guest.dietary_notes,
                 "rsvp_token": guest.rsvp_token,
+                "max_guests": guest.max_guests,
+                "attending_count": int(guest.attending_count),
+                "declined_count": int(guest.declined_count),
+                "maybe_count": int(guest.maybe_count),
                 "created_at": guest.created_at.isoformat(),
                 "updated_at": guest.updated_at.isoformat(),
             },

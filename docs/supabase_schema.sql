@@ -91,9 +91,17 @@ CREATE TABLE IF NOT EXISTS guests (
     plus_ones INTEGER NOT NULL DEFAULT 0,
     dietary_notes TEXT NOT NULL DEFAULT '',
     rsvp_token TEXT NOT NULL UNIQUE,
+    max_guests INTEGER,
+    attending_count INTEGER NOT NULL DEFAULT 0,
+    declined_count INTEGER NOT NULL DEFAULT 0,
+    maybe_count INTEGER NOT NULL DEFAULT 0,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS max_guests INTEGER;
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS attending_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS declined_count INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE guests ADD COLUMN IF NOT EXISTS maybe_count INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_guests_event ON guests (event_id);
 CREATE INDEX IF NOT EXISTS idx_guests_token ON guests (rsvp_token);
 

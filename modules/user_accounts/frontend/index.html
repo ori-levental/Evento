@@ -195,18 +195,23 @@
                 <input type="hidden" id="rsvp-token-input">
                 <div class="form-group">
                     <label>שלום, <strong id="rsvp-guest-name"></strong></label>
+                    <p class="muted-text small" id="rsvp-quota-badge"></p>
                 </div>
-                <div class="form-group">
-                    <label for="rsvp-public-status">האם תגיע/י לאירוע?</label>
-                    <select id="rsvp-public-status" required>
-                        <option value="attending">כן, מגיע/ה בשמחה!</option>
-                        <option value="declined">לצערי לא אוכל להגיע</option>
-                    </select>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label for="rsvp-attending-count">✅ מגיעים</label>
+                        <input type="number" id="rsvp-attending-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
+                    </div>
+                    <div class="form-group">
+                        <label for="rsvp-maybe-count">❓ לא יודעים</label>
+                        <input type="number" id="rsvp-maybe-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
+                    </div>
+                    <div class="form-group">
+                        <label for="rsvp-declined-count">❌ לא מגיעים</label>
+                        <input type="number" id="rsvp-declined-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
+                    </div>
                 </div>
-                <div class="form-group">
-                    <label for="rsvp-public-plus">מספר מלווים נוספים (0–10)</label>
-                    <input type="number" id="rsvp-public-plus" min="0" max="10" value="0">
-                </div>
+                <p class="muted-text small" id="rsvp-quota-live"></p>
                 <div class="form-group">
                     <label for="rsvp-public-dietary">הערות תזונה / אלרגיות</label>
                     <input type="text" id="rsvp-public-dietary" maxlength="300" placeholder="צמחוני, טבעוני, ללא גלוטן...">
@@ -442,6 +447,7 @@
                         <select id="guest-filter" onchange="loadGuests()" aria-label="סינון לפי סטטוס RSVP">
                             <option value="">כל הסטטוסים</option>
                             <option value="attending">מגיע</option>
+                            <option value="maybe">לא יודע / אולי</option>
                             <option value="pending">ממתין</option>
                             <option value="declined">לא מגיע</option>
                         </select>
@@ -480,8 +486,13 @@
                             <select id="guest-status">
                                 <option value="pending">ממתין</option>
                                 <option value="attending">מגיע</option>
+                                <option value="maybe">לא יודע / אולי</option>
                                 <option value="declined">לא מגיע</option>
                             </select>
+                        </div>
+                        <div class="form-group">
+                            <label for="guest-max-guests">מקסימום נפשות (ריק = ∞)</label>
+                            <input type="number" id="guest-max-guests" min="1" placeholder="ללא הגבלה (∞)">
                         </div>
                         <div class="form-group">
                             <label for="guest-plus-ones">מלווים (Plus Ones)</label>

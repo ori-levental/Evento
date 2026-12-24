@@ -31,6 +31,11 @@ def serialize_guest(g: Guest) -> Dict[str, Any]:
         "rsvp_status": g.rsvp_status,
         "plus_ones": g.plus_ones,
         "headcount": g.headcount,
+        "max_guests": g.max_guests,
+        "attending_count": g.attending_count,
+        "declined_count": g.declined_count,
+        "maybe_count": g.maybe_count,
+        "unanswered_count": g.unanswered_count,
         "dietary_notes": g.dietary_notes,
         "rsvp_token": g.rsvp_token,
         "created_at": g.created_at.isoformat(),
@@ -48,7 +53,18 @@ class GuestManagementAppContext:
         self.service = GuestManagementService(self.repository, access_checker)
 
 
-_FIELDS = ("name", "email", "phone", "rsvp_status", "plus_ones", "dietary_notes")
+_FIELDS = (
+    "name",
+    "email",
+    "phone",
+    "rsvp_status",
+    "plus_ones",
+    "dietary_notes",
+    "max_guests",
+    "attending_count",
+    "declined_count",
+    "maybe_count",
+)
 
 
 def handle_api_request(
@@ -71,6 +87,9 @@ def handle_api_request(
                 rsvp_status=body.get("rsvp_status", ""),
                 plus_ones=body.get("plus_ones", 0),
                 dietary_notes=body.get("dietary_notes", ""),
+                attending_count=body.get("attending_count"),
+                declined_count=body.get("declined_count"),
+                maybe_count=body.get("maybe_count"),
             )
             return HTTPStatus.OK, {
                 "ok": True,
