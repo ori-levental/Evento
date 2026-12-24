@@ -1005,9 +1005,14 @@ function openGuestForm(guestId = "") {
     document.getElementById("guest-name").value = g ? g.name : "";
     document.getElementById("guest-email").value = g ? g.email : "";
     document.getElementById("guest-phone").value = g ? g.phone : "";
-    document.getElementById("guest-status").value = g ? g.rsvp_status : "pending";
     const maxInput = document.getElementById("guest-max-guests");
     if (maxInput) maxInput.value = g && g.max_guests !== null && g.max_guests !== undefined ? g.max_guests : "";
+    const attInput = document.getElementById("guest-attending-count");
+    const mayInput = document.getElementById("guest-maybe-count");
+    const decInput = document.getElementById("guest-declined-count");
+    if (attInput) attInput.value = g ? (g.attending_count ?? g.headcount ?? 0) : 0;
+    if (mayInput) mayInput.value = g ? (g.maybe_count ?? 0) : 0;
+    if (decInput) decInput.value = g ? (g.declined_count ?? 0) : 0;
     document.getElementById("guest-dietary").value = g ? g.dietary_notes : "";
     document.getElementById("guest-save-btn").textContent = g ? "עדכן מוזמן" : "שמור מוזמן";
     form.classList.remove("hidden");
@@ -1031,8 +1036,10 @@ async function handleSaveGuest(event) {
         name: document.getElementById("guest-name").value,
         email: document.getElementById("guest-email").value,
         phone: document.getElementById("guest-phone").value,
-        rsvp_status: document.getElementById("guest-status").value,
         max_guests: maxRaw === "" ? null : parseInt(maxRaw, 10),
+        attending_count: parseInt(document.getElementById("guest-attending-count")?.value || "0", 10),
+        maybe_count: parseInt(document.getElementById("guest-maybe-count")?.value || "0", 10),
+        declined_count: parseInt(document.getElementById("guest-declined-count")?.value || "0", 10),
         dietary_notes: document.getElementById("guest-dietary").value,
     };
     let endpoint = "/api/guests/create";
