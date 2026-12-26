@@ -2,9 +2,10 @@
 Persistence layer for Guest Management (in-memory + dedicated SQLite evento_guests.db).
 """
 
+from contextlib import contextmanager
 import sqlite3
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional
 
 from .models import Guest
 
@@ -58,10 +59,15 @@ class SQLiteGuestRepository(GuestRepository):
         self.db_path = db_path
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -126,39 +132,35 @@ class SQLiteGuestRepository(GuestRepository):
         )
 
     def save_guest(self, guest: Guest) -> Guest:
-        conn = self._connect()
-        try:
-            with conn:
-                conn.execute(
-                    """
-                    INSERT OR REPLACE INTO guests (
-                        guest_id, event_id, created_by, name, email, phone,
-                        rsvp_status, plus_ones, dietary_notes, rsvp_token,
-                        max_guests, attending_count, declined_count, maybe_count,
-                        created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        guest.guest_id,
-                        guest.event_id,
-                        guest.created_by,
-                        guest.name,
-                        guest.email,
-                        guest.phone,
-                        guest.rsvp_status,
-                        guest.plus_ones,
-                        guest.dietary_notes,
-                        guest.rsvp_token,
-                        guest.max_guests,
-                        int(guest.attending_count),
-                        int(guest.declined_count),
-                        int(guest.maybe_count),
-                        guest.created_at.isoformat(),
-                        guest.updated_at.isoformat(),
-                    ),
-                )
-        finally:
-            conn.close()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO guests (
+                    guest_id, event_id, created_by, name, email, phone,
+                    rsvp_status, plus_ones, dietary_notes, rsvp_token,
+                    max_guests, attending_count, declined_count, maybe_count,
+                    created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    guest.guest_id,
+                    guest.event_id,
+                    guest.created_by,
+                    guest.name,
+                    guest.email,
+                    guest.phone,
+                    guest.rsvp_status,
+                    guest.plus_ones,
+                    guest.dietary_notes,
+                    guest.rsvp_token,
+                    guest.max_guests,
+                    int(guest.attending_count),
+                    int(guest.declined_count),
+                    int(guest.maybe_count),
+                    guest.created_at.isoformat(),
+                    guest.updated_at.isoformat(),
+                ),
+            )
         return guest
 
     def get_by_id(self, guest_id: str) -> Optional[Guest]:

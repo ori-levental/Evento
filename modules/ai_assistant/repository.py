@@ -3,9 +3,10 @@ Persistence layer for the standalone AI Assistant module.
 Provides an in-memory repository for unit tests and a SQLite repository (evento_ai.db).
 """
 
+from contextlib import contextmanager
 import sqlite3
 from datetime import datetime
-from typing import Dict, List
+from typing import Dict, Iterator, List
 
 from .models import ChatMessage
 
@@ -38,10 +39,15 @@ class SQLiteAIRepository(AIRepository):
         self.db_path = db_path
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:

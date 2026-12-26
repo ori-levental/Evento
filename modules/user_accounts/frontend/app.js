@@ -10,17 +10,641 @@ const ALL_VIEWS = [
     "auth-view",
     "forgot-view",
     "rsvp-view",
+    "public-join-view",
     "events-dashboard-view",
     "event-form-view",
     "event-overview-view",
-    "collaboration-view",
     "profile-view",
     "verify-code-view",
     "clean-email-view",
     "clean-password-view",
 ];
 
+const HIDE_CONTEXT_BARS_VIEWS = new Set([
+    "auth-view",
+    "forgot-view",
+    "rsvp-view",
+    "public-join-view",
+    "events-dashboard-view",
+]);
+const EVENT_TAB_SECTIONS = {
+    vendors: "vendors-section",
+    guests: "guests-section",
+    tasks: "tasks-section",
+    ai: "ai-assistant-section",
+    collab: "collab-section",
+};
+let currentActiveViewId = "auth-view";
+let currentEventTab = "vendors";
+let dockCollapsed = localStorage.getItem("evento_dock_collapsed") === "true";
+let topSubbarVisible = true;
+let topSubbarObserver = null;
+
+const EVENT_COLOR_PALETTES = {
+    champagne: {
+        id: "champagne",
+        label: "חום זהוב",
+        primary: "#8c6239",
+        deep: "#6b4724",
+        soft: "#f7efe4",
+        cardScrim: "linear-gradient(180deg, rgba(46, 30, 14, 0.16) 0%, rgba(72, 48, 24, 0.62) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(78, 52, 26, 0.74) 0%, rgba(36, 24, 14, 0.42) 55%, rgba(44, 30, 16, 0.72) 100%)",
+    },
+    terracotta: {
+        id: "terracotta",
+        label: "כתום חמרה",
+        primary: "#c9562e",
+        deep: "#9c3b1a",
+        soft: "#fdf0eb",
+        cardScrim: "linear-gradient(180deg, rgba(96, 34, 20, 0.16) 0%, rgba(128, 44, 26, 0.6) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(128, 44, 24, 0.74) 0%, rgba(72, 26, 16, 0.4) 55%, rgba(64, 22, 14, 0.7) 100%)",
+    },
+    cobalt: {
+        id: "cobalt",
+        label: "כחול רויאל",
+        primary: "#0b2c99",
+        deep: "#071952",
+        soft: "#e9eeff",
+        cardScrim: "linear-gradient(180deg, rgba(10, 22, 72, 0.16) 0%, rgba(10, 24, 78, 0.62) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(11, 44, 153, 0.74) 0%, rgba(7, 25, 82, 0.42) 55%, rgba(7, 25, 82, 0.72) 100%)",
+    },
+    sage: {
+        id: "sage",
+        label: "ירוק זית",
+        primary: "#2e7d62",
+        deep: "#1e5945",
+        soft: "#eaf5f0",
+        cardScrim: "linear-gradient(180deg, rgba(16, 48, 36, 0.16) 0%, rgba(20, 62, 46, 0.62) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(24, 74, 56, 0.74) 0%, rgba(16, 44, 34, 0.4) 55%, rgba(14, 42, 32, 0.7) 100%)",
+    },
+    plum: {
+        id: "plum",
+        label: "שזיף",
+        primary: "#433878",
+        deep: "#2c2452",
+        soft: "#f1eef9",
+        cardScrim: "linear-gradient(180deg, rgba(32, 26, 62, 0.16) 0%, rgba(40, 32, 76, 0.62) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(48, 38, 92, 0.74) 0%, rgba(26, 22, 54, 0.42) 55%, rgba(24, 20, 48, 0.72) 100%)",
+    },
+    rose: {
+        id: "rose",
+        label: "בורדו רך",
+        primary: "#9d4b63",
+        deep: "#763347",
+        soft: "#fcf0f4",
+        cardScrim: "linear-gradient(180deg, rgba(84, 32, 48, 0.16) 0%, rgba(102, 42, 58, 0.6) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(110, 44, 64, 0.74) 0%, rgba(62, 24, 36, 0.4) 55%, rgba(56, 22, 34, 0.7) 100%)",
+    },
+    ocean: {
+        id: "ocean",
+        label: "טורקיז כהה",
+        primary: "#1d5d82",
+        deep: "#13415c",
+        soft: "#ebf5fa",
+        cardScrim: "linear-gradient(180deg, rgba(16, 52, 74, 0.16) 0%, rgba(20, 68, 96, 0.62) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(22, 76, 108, 0.74) 0%, rgba(14, 46, 68, 0.4) 55%, rgba(12, 40, 60, 0.72) 100%)",
+    },
+    charcoal: {
+        id: "charcoal",
+        label: "אפור גרפיט",
+        primary: "#2c3444",
+        deep: "#1a202c",
+        soft: "#eef0f4",
+        cardScrim: "linear-gradient(180deg, rgba(20, 24, 34, 0.18) 0%, rgba(24, 30, 42, 0.64) 100%)",
+        heroScrim: "linear-gradient(125deg, rgba(26, 32, 44, 0.76) 0%, rgba(18, 22, 32, 0.44) 55%, rgba(16, 20, 28, 0.74) 100%)",
+    },
+};
+
+const EVENT_TYPE_DEFAULT_COLOR = {
+    Wedding: "champagne",
+    Birthday: "terracotta",
+    Party: "cobalt",
+    "Family Gathering": "sage",
+    Other: "plum",
+};
+
+const THEME_GALLERY_ITEMS = [
+    { url: "/assets/themes/wedding.jpg", category: "Wedding", label: "שולחן חתונה בגן" },
+    { url: "/assets/themes/wedding_02.jpg", category: "Wedding", label: "שביל חופה ופרחים" },
+    { url: "/assets/themes/wedding_03.jpg", category: "Wedding", label: "כוסות שמפניה ונרות" },
+    { url: "/assets/themes/wedding_04.jpg", category: "Wedding", label: "סחלבים לבנים" },
+    { url: "/assets/themes/wedding_05.jpg", category: "Wedding", label: "סחלבים באווירת ערב" },
+    { url: "/assets/themes/wedding_06.jpg", category: "Wedding", label: "שולחן ארוחה חגיגי" },
+    { url: "/assets/themes/wedding_07.jpg", category: "Wedding", label: "טבע ופרחים לבנים" },
+    { url: "/assets/themes/wedding_08.jpg", category: "Wedding", label: "פריחת סחלב" },
+    { url: "/assets/themes/wedding_09.jpg", category: "Wedding", label: "פרחים לבנים בגן" },
+    { url: "/assets/themes/wedding_10.jpg", category: "Wedding", label: "סידור סחלבים" },
+    { url: "/assets/themes/birthday.jpg", category: "Birthday", label: "עוגת יום הולדת ונרות" },
+    { url: "/assets/themes/birthday_02.jpg", category: "Birthday", label: "שולחן חגיגי ובלונים" },
+    { url: "/assets/themes/birthday_03.jpg", category: "Birthday", label: "עוגת שוקולד חגיגית" },
+    { url: "/assets/themes/birthday_04.jpg", category: "Birthday", label: "עוגה עם נרות דולקים" },
+    { url: "/assets/themes/birthday_05.jpg", category: "Birthday", label: "עוגת קרם לבנה" },
+    { url: "/assets/themes/birthday_06.jpg", category: "Birthday", label: "קינוח ומקרונים" },
+    { url: "/assets/themes/birthday_07.jpg", category: "Birthday", label: "מארזי מקרונים צבעוניים" },
+    { url: "/assets/themes/birthday_08.jpg", category: "Birthday", label: "מקרון פיסטוק" },
+    { url: "/assets/themes/birthday_09.jpg", category: "Birthday", label: "מקרון קלאסי" },
+    { url: "/assets/themes/birthday_10.jpg", category: "Birthday", label: "שורת מקרונים חגיגית" },
+    { url: "/assets/themes/party_02.jpg", category: "Party", label: "חצר ערב ואורות אדיסון" },
+    { url: "/assets/themes/party.jpg", category: "Party", label: "זיקוקי חוף בערב" },
+    { url: "/assets/themes/party_03.jpg", category: "Party", label: "מופע זיקוקים" },
+    { url: "/assets/themes/party_04.jpg", category: "Party", label: "אורות לילה וחגיגה" },
+    { url: "/assets/themes/party_05.jpg", category: "Party", label: "זיקוקים אדומים בשמיים" },
+    { url: "/assets/themes/party_06.jpg", category: "Party", label: "זיקוקים צבעוניים" },
+    { url: "/assets/themes/party_07.jpg", category: "Party", label: "פסטיבל אורות מעל העיר" },
+    { url: "/assets/themes/party_08.jpg", category: "Party", label: "זיקוקים זהובים" },
+    { url: "/assets/themes/party_09.jpg", category: "Party", label: "זיקוקים סגולים" },
+    { url: "/assets/themes/party_10.jpg", category: "Party", label: "זיקוקים מעל המים" },
+    { url: "/assets/themes/family.jpg", category: "Family Gathering", label: "בראנץ׳ משפחתי בגינה" },
+    { url: "/assets/themes/family_02.jpg", category: "Family Gathering", label: "שולחן פרגולה וחגיגה" },
+    { url: "/assets/themes/family_03.jpg", category: "Family Gathering", label: "הכנת ארוחה ביתית" },
+    { url: "/assets/themes/family_04.jpg", category: "Family Gathering", label: "מטבח חוץ משפחתי" },
+    { url: "/assets/themes/family_05.jpg", category: "Family Gathering", label: "אגוזים על שולחן עץ" },
+    { url: "/assets/themes/family_06.jpg", category: "Family Gathering", label: "שולחן מטבח כפרי" },
+    { url: "/assets/themes/family_07.jpg", category: "Family Gathering", label: "פינת ישיבה בחצר" },
+    { url: "/assets/themes/family_08.jpg", category: "Family Gathering", label: "שולחנות בגינה מול האגם" },
+    { url: "/assets/themes/family_09.jpg", category: "Family Gathering", label: "ישיבה משפחתית על הדשא" },
+    { url: "/assets/themes/family_10.jpg", category: "Family Gathering", label: "שולחן גן פורח" },
+    { url: "/assets/themes/other.jpg", category: "Other", label: "חצר אבן וילונות פשתן" },
+    { url: "/assets/themes/other_02.jpg", category: "Other", label: "לאונג׳ עץ ונרות" },
+    { url: "/assets/themes/other_03.jpg", category: "Other", label: "חממה בוטנית וגן" },
+    { url: "/assets/themes/other_04.jpg", category: "Other", label: "מבנה זכוכית בגן" },
+    { url: "/assets/themes/other_05.jpg", category: "Other", label: "גן פרחים מקורה" },
+    { url: "/assets/themes/other_06.jpg", category: "Other", label: "קונסרבטוריון ירוק" },
+    { url: "/assets/themes/other_07.jpg", category: "Other", label: "כניסה לאולם בוטני" },
+    { url: "/assets/themes/other_08.jpg", category: "Other", label: "בריכת נוי וחממה" },
+    { url: "/assets/themes/other_09.jpg", category: "Other", label: "אדריכלות זכוכית וצלליות" },
+    { url: "/assets/themes/other_10.jpg", category: "Other", label: "ביתן דקלים בשקיעה" },
+];
+
+const THEME_GALLERY_TABS = [
+    { id: "all", label: "הכול" },
+    { id: "Wedding", label: "חתונה" },
+    { id: "Birthday", label: "יום הולדת" },
+    { id: "Party", label: "מסיבה" },
+    { id: "Family Gathering", label: "משפחה" },
+    { id: "Other", label: "כללי" },
+    { id: "mine", label: "התמונות שלי" },
+];
+
+let currentThemeGalleryTab = "all";
+
+function _currentUserThemeScope() {
+    return (currentUser && currentUser.email ? currentUser.email : "anon").trim().toLowerCase();
+}
+
+function _eventThemeStorageKey(eventId) {
+    return `evento_event_theme_${_currentUserThemeScope()}_${eventId}`;
+}
+
+function _eventColorStorageKey(eventId) {
+    return `evento_event_color_${_currentUserThemeScope()}_${eventId}`;
+}
+
+function _userPhotosStorageKey() {
+    return `evento_user_photos_${_currentUserThemeScope()}`;
+}
+
+function _getUserPrivatePhotos() {
+    try {
+        const raw = localStorage.getItem(_userPhotosStorageKey());
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+        return [];
+    }
+}
+
+function _saveUserPrivatePhotos(list) {
+    localStorage.setItem(_userPhotosStorageKey(), JSON.stringify(list));
+}
+
+function _hashEventId(str) {
+    let h = 0;
+    const s = String(str || "");
+    for (let i = 0; i < s.length; i++) {
+        h = ((h << 5) - h + s.charCodeAt(i)) | 0;
+    }
+    return Math.abs(h);
+}
+
+function getEventTheme(eventType, eventId = "") {
+    const defaultColorId = EVENT_TYPE_DEFAULT_COLOR[eventType] || "plum";
+    const savedColorId = eventId ? localStorage.getItem(_eventColorStorageKey(eventId)) : null;
+    const palette = EVENT_COLOR_PALETTES[savedColorId] || EVENT_COLOR_PALETTES[defaultColorId] || EVENT_COLOR_PALETTES.cobalt;
+
+    const savedImg = eventId ? localStorage.getItem(_eventThemeStorageKey(eventId)) : null;
+    let imageUrl = savedImg;
+    if (!imageUrl) {
+        const typePhotos = THEME_GALLERY_ITEMS.filter((it) => it.category === eventType);
+        const pool = typePhotos.length > 0 ? typePhotos : THEME_GALLERY_ITEMS;
+        const idx = eventId ? (_hashEventId(eventId) % pool.length) : 0;
+        imageUrl = pool[idx].url;
+    }
+
+    return {
+        slug: palette.id,
+        palette,
+        image: imageUrl,
+        gradient: palette.cardScrim,
+        spotlightGradient: palette.heroScrim,
+        isCustom: Boolean(savedImg),
+    };
+}
+
+function applyActiveEventTheme(eventObj) {
+    const picker = document.getElementById("event-theme-picker");
+    const root = document.documentElement.style;
+    if (!eventObj) {
+        delete document.body.dataset.eventTheme;
+        root.removeProperty("--active-event-bg");
+        root.removeProperty("--active-event-gradient");
+        root.removeProperty("--event-accent");
+        root.removeProperty("--event-accent-deep");
+        root.removeProperty("--event-accent-soft");
+        if (picker) picker.classList.add("hidden");
+        return;
+    }
+    const theme = getEventTheme(eventObj.event_type, eventObj.event_id);
+    document.body.dataset.eventTheme = theme.slug;
+    root.setProperty("--active-event-bg", `url('${theme.image}')`);
+    root.setProperty("--active-event-gradient", theme.spotlightGradient);
+    root.setProperty("--event-accent", theme.palette.primary);
+    root.setProperty("--event-accent-deep", theme.palette.deep);
+    root.setProperty("--event-accent-soft", theme.palette.soft);
+    const themeBtn = document.getElementById("overview-theme-btn");
+    if (themeBtn) themeBtn.classList.toggle("hidden", isReadOnlyViewer());
+    _syncModalBackdrop();
+}
+
+let _confirmModalResolver = null;
+
+function _syncModalBackdrop() {
+    const backdrop = document.getElementById("app-modal-backdrop");
+    const themeOpen = Boolean(document.getElementById("event-theme-picker") && !document.getElementById("event-theme-picker").classList.contains("hidden"));
+    const editModalOpen = Boolean(document.getElementById("event-form-view") && document.getElementById("event-form-view").classList.contains("is-modal-overlay") && !document.getElementById("event-form-view").classList.contains("hidden"));
+    const confirmOpen = Boolean(document.getElementById("confirm-modal") && !document.getElementById("confirm-modal").classList.contains("hidden"));
+    const photoModalOpen = Boolean(document.getElementById("profile-photo-modal") && !document.getElementById("profile-photo-modal").classList.contains("hidden"));
+    const anyOpen = themeOpen || editModalOpen || confirmOpen || photoModalOpen;
+    if (backdrop) backdrop.classList.toggle("hidden", !anyOpen);
+    document.body.classList.toggle("modal-open", anyOpen);
+}
+
+function openConfirmModal({ title = "אישור פעולה", message = "", confirmText = "אישור", isDanger = false }) {
+    const modal = document.getElementById("confirm-modal");
+    const titleEl = document.getElementById("confirm-modal-title");
+    const msgEl = document.getElementById("confirm-modal-message");
+    const okBtn = document.getElementById("confirm-modal-ok");
+    if (!modal || !okBtn) return Promise.resolve(window.confirm(message));
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    okBtn.className = isDanger ? "btn btn-danger" : "btn btn-primary";
+    modal.classList.remove("hidden");
+    _syncModalBackdrop();
+    okBtn.focus();
+    return new Promise((resolve) => {
+        _confirmModalResolver = resolve;
+    });
+}
+
+function closeConfirmModal(result) {
+    const modal = document.getElementById("confirm-modal");
+    if (modal) modal.classList.add("hidden");
+    const resolver = _confirmModalResolver;
+    _confirmModalResolver = null;
+    _syncModalBackdrop();
+    if (resolver) resolver(Boolean(result));
+}
+
+function closeEventFormModal() {
+    const formView = document.getElementById("event-form-view");
+    if (formView) {
+        formView.classList.remove("is-modal-overlay");
+        formView.classList.add("hidden");
+    }
+    _syncModalBackdrop();
+}
+
+function cancelEventForm() {
+    const formView = document.getElementById("event-form-view");
+    if (formView && formView.classList.contains("is-modal-overlay")) {
+        closeEventFormModal();
+        return;
+    }
+    showEventsDashboard();
+}
+
+function toggleEventThemePicker(forceState = null) {
+    const picker = document.getElementById("event-theme-picker");
+    if (!picker || !currentOverviewEvent) return;
+    const shouldOpen = forceState !== null ? Boolean(forceState) : picker.classList.contains("hidden");
+    picker.classList.toggle("hidden", !shouldOpen);
+    if (shouldOpen) {
+        currentThemeGalleryTab = "all";
+        renderEventThemePicker();
+    }
+    _syncModalBackdrop();
+}
+
+function setThemeGalleryTab(tabId) {
+    currentThemeGalleryTab = tabId;
+    renderEventThemePicker();
+}
+
+function renderEventThemePicker() {
+    if (!currentOverviewEvent) return;
+    const active = getEventTheme(currentOverviewEvent.event_type, currentOverviewEvent.event_id);
+
+    const swatchesEl = document.getElementById("event-color-swatches");
+    if (swatchesEl) {
+        swatchesEl.innerHTML = Object.values(EVENT_COLOR_PALETTES).map((p) => {
+            const isSel = active.palette.id === p.id;
+            return `<button type="button" class="etp-swatch ${isSel ? "is-active" : ""}" onclick="selectEventColorTheme('${p.id}')">
+                <span class="etp-swatch-dot" style="background:${p.primary}"></span>
+                <span>${p.label}</span>
+            </button>`;
+        }).join("");
+    }
+
+    const tabsEl = document.getElementById("event-theme-tabs");
+    const myPhotos = _getUserPrivatePhotos();
+    if (tabsEl) {
+        tabsEl.innerHTML = THEME_GALLERY_TABS.map((t) => {
+            const countSuffix = t.id === "mine" && myPhotos.length > 0 ? ` (${myPhotos.length})` : "";
+            return `<button type="button" class="etp-tab ${currentThemeGalleryTab === t.id ? "active" : ""}" onclick="setThemeGalleryTab('${t.id}')">${t.label}${countSuffix}</button>`;
+        }).join("");
+    }
+
+    const grid = document.getElementById("event-theme-grid");
+    if (!grid) return;
+
+    if (currentThemeGalleryTab === "mine") {
+        if (myPhotos.length === 0) {
+            grid.innerHTML = `<div class="muted-text small etp-empty">עדיין לא הוספת תמונות אישיות לפרופיל שלך. לחץ על "+ הוסף תמונה אישית".</div>`;
+            return;
+        }
+        grid.innerHTML = myPhotos.map((item) => {
+            const isCurrent = active.image === item.url;
+            return `<div class="etp-thumb-wrap">
+                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt=""></button>
+                <button type="button" class="etp-thumb-del" onclick="deleteUserPrivatePhoto('${item.id}')" aria-label="הסר תמונה">✕</button>
+            </div>`;
+        }).join("");
+        return;
+    }
+
+    const items = currentThemeGalleryTab === "all"
+        ? [...myPhotos.map((m) => ({ ...m, isUser: true })), ...THEME_GALLERY_ITEMS]
+        : THEME_GALLERY_ITEMS.filter((it) => it.category === currentThemeGalleryTab);
+
+    grid.innerHTML = items.map((item, idx) => {
+        const isCurrent = active.image === item.url;
+        if (item.isUser) {
+            return `<div class="etp-thumb-wrap">
+                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt=""></button>
+                <button type="button" class="etp-thumb-del" onclick="deleteUserPrivatePhoto('${item.id}')" aria-label="הסר תמונה">✕</button>
+            </div>`;
+        }
+        const safeLabel = escapeHtml(item.label || `רקע ${idx + 1}`);
+        return `<button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeImage('${item.url}')" aria-label="${safeLabel}"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt="${safeLabel}"></button>`;
+    }).join("");
+}
+
+function selectEventColorTheme(paletteId) {
+    if (!currentOverviewEvent || !EVENT_COLOR_PALETTES[paletteId]) return;
+    localStorage.setItem(_eventColorStorageKey(currentOverviewEvent.event_id), paletteId);
+    applyActiveEventTheme(currentOverviewEvent);
+    renderEventThemePicker();
+    showAlert(`ערכת הצבעים "${EVENT_COLOR_PALETTES[paletteId].label}" נשמרה לאירוע.`, "success");
+}
+
+function selectEventThemeById(photoId) {
+    const found = _getUserPrivatePhotos().find((p) => p.id === photoId);
+    if (found) selectEventThemeImage(found.url);
+}
+
+function selectEventThemeImage(imgUrl) {
+    if (!currentOverviewEvent) return;
+    try {
+        localStorage.setItem(_eventThemeStorageKey(currentOverviewEvent.event_id), imgUrl);
+    } catch (e) {
+        showAlert("אחסון הדפדפן מלא — נסה תמונה קטנה יותר או מחק תמונות אישיות ישנות.", "error");
+        return;
+    }
+    applyActiveEventTheme(currentOverviewEvent);
+    renderEventThemePicker();
+    showAlert("תמונת הרקע עודכנה ונשמרה לאירוע.", "success");
+}
+
+function deleteUserPrivatePhoto(photoId) {
+    const photos = _getUserPrivatePhotos();
+    const target = photos.find((p) => p.id === photoId);
+    const updated = photos.filter((p) => p.id !== photoId);
+    _saveUserPrivatePhotos(updated);
+    if (currentOverviewEvent && target && localStorage.getItem(_eventThemeStorageKey(currentOverviewEvent.event_id)) === target.url) {
+        localStorage.removeItem(_eventThemeStorageKey(currentOverviewEvent.event_id));
+        applyActiveEventTheme(currentOverviewEvent);
+    }
+    renderEventThemePicker();
+    showAlert("התמונה הוסרה מהמאגר האישי שלך.", "success");
+}
+
+function triggerEventThemeUpload() {
+    const input = document.getElementById("event-theme-upload");
+    if (input) {
+        input.value = "";
+        input.click();
+    }
+}
+
+function handleUploadEventTheme(event) {
+    const file = event.target.files && event.target.files[0];
+    if (!file || !currentOverviewEvent) return;
+    if (!file.type.startsWith("image/")) {
+        showAlert("יש לבחור קובץ תמונה תקין.", "error");
+        return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+            const maxW = 1200;
+            const scale = img.width > maxW ? (maxW / img.width) : 1;
+            const canvas = document.createElement("canvas");
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            const ctx2d = canvas.getContext("2d");
+            ctx2d.drawImage(img, 0, 0, canvas.width, canvas.height);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.76);
+            try {
+                const existing = _getUserPrivatePhotos();
+                const entry = { id: `u_${Date.now()}`, url: dataUrl };
+                _saveUserPrivatePhotos([entry, ...existing.slice(0, 14)]);
+                localStorage.setItem(_eventThemeStorageKey(currentOverviewEvent.event_id), dataUrl);
+            } catch (e) {
+                showAlert("אחסון הדפדפן מלא — נסה תמונה קטנה יותר או מחק תמונות ישנות.", "error");
+                return;
+            }
+            applyActiveEventTheme(currentOverviewEvent);
+            renderEventThemePicker();
+            showAlert("התמונה נשמרה במאגר האישי שלך והוחלה כרקע לאירוע.", "success");
+        };
+        img.onerror = () => showAlert("לא ניתן היה לקרוא את התמונה שנבחרה.", "error");
+        img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+}
+
+const UI_ICONS = {
+    check: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`,
+    maybe: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>`,
+    cross: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>`,
+    dietary: `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"></path><path d="M7 2v20"></path><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7"></path></svg>`,
+    calendar: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"></rect><line x1="16" y1="2" x2="16" y2="6"></line><line x1="8" y1="2" x2="8" y2="6"></line><line x1="3" y1="10" x2="21" y2="10"></line></svg>`,
+    users: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87"></path><path d="M16 3.13a4 4 0 0 1 0 7.75"></path></svg>`,
+    user: `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"></path><circle cx="12" cy="7" r="4"></circle></svg>`,
+    store: `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2 7 4.41-4.41A2 2 0 0 1 7.83 2h8.34a2 2 0 0 1 1.42.59L22 7"></path><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path><path d="M15 22v-4a2 2 0 0 0-2-2h-2a2 2 0 0 0-2 2v4"></path><path d="M2 7h20"></path></svg>`,
+    checklist: `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg>`,
+    guestsEmpty: `<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><line x1="19" y1="8" x2="19" y2="14"></line><line x1="22" y1="11" x2="16" y2="11"></line></svg>`,
+};
+
+function renderListSkeleton(container, rows = 3) {
+    if (!container) return;
+    container.innerHTML = Array.from({ length: rows }, () => `
+        <div class="skeleton-row" aria-hidden="true">
+            <div class="skeleton-line skeleton-lg"></div>
+            <div class="skeleton-line skeleton-sm"></div>
+        </div>`).join("");
+}
+
+function _buildContextNavItems(viewId) {
+    if (viewId === "event-overview-view") {
+        return `
+            <button type="button" data-dock="events" onclick="showEventsDashboard()">האירועים שלי</button>
+            <button type="button" data-dock="vendors" data-event-tab="vendors" class="${currentEventTab === "vendors" ? "active" : ""}" onclick="switchEventTab('vendors')">ספקים</button>
+            <button type="button" data-dock="guests" data-event-tab="guests" class="${currentEventTab === "guests" ? "active" : ""}" onclick="switchEventTab('guests')">מוזמנים</button>
+            <button type="button" data-dock="tasks" data-event-tab="tasks" class="${currentEventTab === "tasks" ? "active" : ""}" onclick="switchEventTab('tasks')">משימות</button>
+            <button type="button" data-dock="ai" data-event-tab="ai" class="${currentEventTab === "ai" ? "active" : ""}" onclick="switchEventTab('ai')">עוזר AI</button>
+            <button type="button" data-dock="collab" data-event-tab="collab" class="${currentEventTab === "collab" ? "active" : ""}" onclick="switchEventTab('collab')">ארגון משותף</button>
+        `;
+    }
+    if (viewId === "events-dashboard-view" || viewId === "event-form-view") {
+        return `
+            <button type="button" data-dock="events" class="${viewId === "events-dashboard-view" ? "active" : ""}" onclick="switchMainModule('events')">האירועים שלי</button>
+            <button type="button" data-dock="create" class="${viewId === "event-form-view" ? "active" : ""}" onclick="showCreateEventForm()">+ אירוע חדש</button>
+            <button type="button" data-dock="account" onclick="switchMainModule('account')">הגדרות חשבון</button>
+        `;
+    }
+    return `
+        <button type="button" data-dock="events" onclick="switchMainModule('events')">האירועים שלי</button>
+        <button type="button" data-dock="account" class="active" onclick="switchMainModule('account')">הגדרות חשבון</button>
+    `;
+}
+
+function _syncDockScrollVisibility() {
+    const dockEl = document.getElementById("event-dock");
+    if (!dockEl) return;
+    if (HIDE_CONTEXT_BARS_VIEWS.has(currentActiveViewId)) {
+        dockEl.classList.add("hidden");
+        return;
+    }
+    dockEl.classList.remove("hidden");
+    dockEl.classList.toggle("dock-scroll-hidden", topSubbarVisible);
+}
+
+function _initTopSubbarObserver() {
+    if (topSubbarObserver) return;
+    const subbarEl = document.getElementById("top-subbar");
+    if (!subbarEl || typeof IntersectionObserver === "undefined") return;
+    topSubbarObserver = new IntersectionObserver(
+        (entries) => {
+            const entry = entries[0];
+            if (!entry) return;
+            topSubbarVisible = entry.isIntersecting;
+            _syncDockScrollVisibility();
+        },
+        { threshold: 0.05 }
+    );
+    topSubbarObserver.observe(subbarEl);
+}
+
+function renderFloatingDock(viewId) {
+    const subbarEl = document.getElementById("top-subbar");
+    const dockEl = document.getElementById("event-dock");
+    const hideAll = HIDE_CONTEXT_BARS_VIEWS.has(viewId);
+
+    if (subbarEl) {
+        subbarEl.classList.toggle("hidden", hideAll);
+        if (!hideAll) {
+            subbarEl.innerHTML = _buildContextNavItems(viewId);
+        }
+    }
+    if (!dockEl) return;
+    if (hideAll) {
+        dockEl.classList.add("hidden");
+        return;
+    }
+
+    dockEl.classList.toggle("dock-collapsed", dockCollapsed);
+    if (dockCollapsed) {
+        dockEl.innerHTML = `<button type="button" class="dock-expand-btn" onclick="toggleFloatingDockCollapsed()" aria-label="פתח סרגל ניווט">☰ ניווט</button>`;
+    } else {
+        dockEl.innerHTML = `${_buildContextNavItems(viewId)}<button type="button" class="dock-collapse-btn" onclick="toggleFloatingDockCollapsed()" aria-label="קפל סרגל הצידה">✕</button>`;
+    }
+
+    _initTopSubbarObserver();
+    if (subbarEl) {
+        const rect = subbarEl.getBoundingClientRect();
+        topSubbarVisible = rect.bottom > 4 && rect.top < window.innerHeight;
+    }
+    _syncDockScrollVisibility();
+}
+
+function handleTopBrandClick() {
+    if (currentActiveViewId === "events-dashboard-view") return;
+    switchMainModule("events");
+}
+
+function toggleFloatingDockCollapsed() {
+    dockCollapsed = !dockCollapsed;
+    localStorage.setItem("evento_dock_collapsed", String(dockCollapsed));
+    renderFloatingDock(currentActiveViewId);
+}
+
+const loadedEventTabs = new Set();
+
+function _loadEventTabData(tabName) {
+    if (!currentOverviewEvent) return Promise.resolve();
+    loadedEventTabs.add(tabName);
+    if (tabName === "vendors") return loadVendors();
+    if (tabName === "guests") return loadGuests();
+    if (tabName === "tasks") return loadTasks();
+    if (tabName === "ai") return loadAiHistory();
+    if (tabName === "collab") return refreshCollaborators();
+    return Promise.resolve();
+}
+
+function switchEventTab(tabName) {
+    const picker = document.getElementById("event-theme-picker");
+    if (picker) picker.classList.add("hidden");
+    closeEventFormModal();
+    const validTab = EVENT_TAB_SECTIONS[tabName] ? tabName : "vendors";
+    currentEventTab = validTab;
+    Object.entries(EVENT_TAB_SECTIONS).forEach(([key, sectionId]) => {
+        const el = document.getElementById(sectionId);
+        if (el) el.classList.toggle("hidden", key !== validTab);
+    });
+    renderFloatingDock(currentActiveViewId);
+    if (currentOverviewEvent && !loadedEventTabs.has(validTab)) {
+        _loadEventTabData(validTab);
+    }
+    if (validTab === "ai") {
+        requestAnimationFrame(() => scrollAiChatToBottom(false));
+    }
+}
+
 function showOnlyView(viewId) {
+    currentActiveViewId = viewId;
     ALL_VIEWS.forEach((id) => {
         const el = document.getElementById(id);
         if (el) {
@@ -32,8 +656,21 @@ function showOnlyView(viewId) {
         }
     });
     document.body.classList.toggle("auth-active", viewId === "auth-view");
-    const dockEl = document.getElementById("event-dock");
-    if (dockEl) dockEl.classList.toggle("hidden", viewId !== "event-overview-view");
+    const dashBg = document.getElementById("dashboard-theme-backdrop");
+    if (dashBg) dashBg.classList.toggle("hidden", viewId !== "events-dashboard-view" && viewId !== "profile-view");
+    if (viewId !== "event-overview-view") {
+        applyActiveEventTheme(null);
+    }
+    const brandEl = document.getElementById("top-brand");
+    const onHome = viewId === "events-dashboard-view";
+    if (brandEl) {
+        brandEl.classList.toggle("is-static", onHome);
+    }
+    const navbarEl = document.getElementById("top-navbar");
+    if (navbarEl) {
+        navbarEl.classList.toggle("is-home-bare", onHome);
+    }
+    renderFloatingDock(viewId);
     const fabEl = document.getElementById("ai-fab-btn");
     if (fabEl) fabEl.classList.toggle("hidden", viewId !== "event-overview-view");
     if (viewId === "auth-view" && typeof window.syncLiquidBorderSizes === "function") {
@@ -55,10 +692,238 @@ function setNavbarVisible(isVisible) {
 }
 
 function setActiveNavTab(moduleName) {
-    const btnCollab = document.getElementById("nav-btn-collab");
     const btnAccount = document.getElementById("nav-btn-account");
-    if (btnCollab) btnCollab.classList.toggle("active", moduleName === "collab");
     if (btnAccount) btnAccount.classList.toggle("active", moduleName === "account");
+}
+
+function _profilePhotoStorageKey() {
+    return `evento_profile_photo_${_currentUserThemeScope()}`;
+}
+
+function _getProfilePhoto() {
+    try {
+        return localStorage.getItem(_profilePhotoStorageKey()) || "";
+    } catch (e) {
+        return "";
+    }
+}
+
+function _saveProfilePhoto(dataUrl) {
+    try {
+        localStorage.setItem(_profilePhotoStorageKey(), dataUrl);
+        return true;
+    } catch (e) {
+        showAlert("לא ניתן לשמור את תמונת הפרופיל מקומית (שטח האחסון בדפדפן מלא).", "error");
+        return false;
+    }
+}
+
+function _removeProfilePhoto() {
+    try {
+        localStorage.removeItem(_profilePhotoStorageKey());
+    } catch (e) {
+        // Ignore storage access errors
+    }
+}
+
+function _applyAvatarVisual(el, initial, photo) {
+    if (!el) return;
+    if (photo) {
+        el.style.backgroundImage = `url("${photo}")`;
+        el.classList.add("has-photo");
+        el.textContent = "";
+    } else {
+        el.style.backgroundImage = "";
+        el.classList.remove("has-photo");
+        el.textContent = initial;
+    }
+}
+
+function _renderUserAvatars(user) {
+    const u = user || currentUser;
+    const ch = ((u && (u.first_name || u.email)) || "E").trim().charAt(0).toUpperCase() || "E";
+    const photo = _getProfilePhoto();
+    _applyAvatarVisual(document.getElementById("nav-user-avatar"), ch, photo);
+    _applyAvatarVisual(document.getElementById("profile-avatar-preview"), ch, photo);
+
+    const uploadBtn = document.getElementById("profile-photo-upload-btn");
+    const removeBtn = document.getElementById("profile-photo-remove-btn");
+    if (uploadBtn) {
+        uploadBtn.textContent = photo ? "החלף תמונה" : "העלה תמונת פרופיל";
+    }
+    if (removeBtn) {
+        removeBtn.classList.toggle("hidden", !photo);
+    }
+}
+
+const _profileCropState = {
+    img: null,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    circleDiameter: 200,
+    canvasSize: 240,
+    bound: false,
+};
+
+function _clampProfileCropOffsets() {
+    const st = _profileCropState;
+    if (!st.img) return;
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom;
+    const drawH = st.img.height * baseScale * st.zoom;
+    const maxX = Math.max(0, (drawW - st.circleDiameter) / 2);
+    const maxY = Math.max(0, (drawH - st.circleDiameter) / 2);
+    st.offsetX = Math.max(-maxX, Math.min(maxX, st.offsetX));
+    st.offsetY = Math.max(-maxY, Math.min(maxY, st.offsetY));
+}
+
+function _drawProfileCropPreview() {
+    const canvas = document.getElementById("profile-crop-canvas");
+    const st = _profileCropState;
+    if (!canvas || !st.img) return;
+    _clampProfileCropOffsets();
+    const ctx = canvas.getContext("2d");
+    const size = st.canvasSize;
+    const r = st.circleDiameter / 2;
+    const cx = size / 2;
+    const cy = size / 2;
+
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom;
+    const drawH = st.img.height * baseScale * st.zoom;
+    const dx = cx - drawW / 2 + st.offsetX;
+    const dy = cy - drawH / 2 + st.offsetY;
+
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(st.img, dx, dy, drawW, drawH);
+
+    // Dim area outside the circular avatar region
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 22, 38, 0.58)";
+    ctx.beginPath();
+    ctx.rect(0, 0, size, size);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+    ctx.fill("evenodd");
+
+    // Crisp white circle outline showing the exact final avatar crop
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function _bindProfileCropEvents() {
+    if (_profileCropState.bound) return;
+    const canvas = document.getElementById("profile-crop-canvas");
+    if (!canvas) return;
+    _profileCropState.bound = true;
+
+    canvas.addEventListener("pointerdown", (e) => {
+        _profileCropState.dragging = true;
+        _profileCropState.lastX = e.clientX;
+        _profileCropState.lastY = e.clientY;
+        if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+        if (!_profileCropState.dragging) return;
+        _profileCropState.offsetX += e.clientX - _profileCropState.lastX;
+        _profileCropState.offsetY += e.clientY - _profileCropState.lastY;
+        _profileCropState.lastX = e.clientX;
+        _profileCropState.lastY = e.clientY;
+        _drawProfileCropPreview();
+    });
+    const stopDrag = () => {
+        _profileCropState.dragging = false;
+    };
+    canvas.addEventListener("pointerup", stopDrag);
+    canvas.addEventListener("pointercancel", stopDrag);
+}
+
+function openProfilePhotoModal(img) {
+    const modal = document.getElementById("profile-photo-modal");
+    const zoomInput = document.getElementById("profile-crop-zoom");
+    if (!modal) return;
+    _profileCropState.img = img;
+    _profileCropState.zoom = 1;
+    _profileCropState.offsetX = 0;
+    _profileCropState.offsetY = 0;
+    if (zoomInput) zoomInput.value = "1";
+    _bindProfileCropEvents();
+    modal.classList.remove("hidden");
+    _syncModalBackdrop();
+    _drawProfileCropPreview();
+}
+
+function closeProfilePhotoModal() {
+    const modal = document.getElementById("profile-photo-modal");
+    if (modal) modal.classList.add("hidden");
+    _profileCropState.img = null;
+    _syncModalBackdrop();
+}
+
+function updateProfilePhotoZoom(val) {
+    _profileCropState.zoom = Math.max(1, Math.min(3, parseFloat(val) || 1));
+    _drawProfileCropPreview();
+}
+
+function confirmProfilePhotoCrop() {
+    const st = _profileCropState;
+    if (!st.img) return;
+    _clampProfileCropOffsets();
+
+    const outSize = 256;
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const ctx = outCanvas.getContext("2d");
+
+    const ratio = outSize / st.circleDiameter;
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom * ratio;
+    const drawH = st.img.height * baseScale * st.zoom * ratio;
+    const dx = outSize / 2 - drawW / 2 + st.offsetX * ratio;
+    const dy = outSize / 2 - drawH / 2 + st.offsetY * ratio;
+
+    ctx.drawImage(st.img, dx, dy, drawW, drawH);
+    const dataUrl = outCanvas.toDataURL("image/jpeg", 0.86);
+    if (_saveProfilePhoto(dataUrl)) {
+        _renderUserAvatars(currentUser);
+        closeProfilePhotoModal();
+        showAlert("תמונת הפרופיל עודכנה (נשמרה מקומית בלבד).", "success");
+    }
+}
+
+function handleProfilePhotoUpload(event) {
+    const input = event && event.target;
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+        showAlert("יש לבחור קובץ תמונה תקין.", "error");
+        input.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        const img = new Image();
+        img.onload = () => openProfilePhotoModal(img);
+        img.onerror = () => showAlert("לא ניתן היה לקרוא את קובץ התמונה.", "error");
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    input.value = "";
+}
+
+function handleRemoveProfilePhoto() {
+    _removeProfilePhoto();
+    _renderUserAvatars(currentUser);
+    showAlert("תמונת הפרופיל הוסרה.", "success");
 }
 
 function updateUserInfoInUI(user) {
@@ -67,15 +932,7 @@ function updateUserInfoInUI(user) {
     if (navNameEl) {
         navNameEl.textContent = `${user.first_name} ${user.last_name}`;
     }
-    const avatarEl = document.getElementById("nav-user-avatar");
-    if (avatarEl) {
-        const ch = (user.first_name || user.email || "E").trim().charAt(0).toUpperCase();
-        avatarEl.textContent = ch || "E";
-    }
-    const orgLabelEl = document.getElementById("events-organizer-label");
-    if (orgLabelEl) {
-        orgLabelEl.textContent = user.email;
-    }
+    _renderUserAvatars(user);
     document.getElementById("profile-full-name").textContent = `${user.first_name} ${user.last_name}`;
     document.getElementById("profile-email").textContent = user.email;
     document.getElementById("profile-first-name").value = user.first_name;
@@ -87,22 +944,36 @@ function switchMainModule(moduleName) {
     setActiveNavTab(moduleName);
     if (moduleName === "events") {
         showEventsDashboard();
-    } else if (moduleName === "collab") {
-        showCollaborationView();
     } else {
         showProfileView(currentUser);
     }
 }
 
+let alertHideTimer = null;
+
 function showAlert(message, type = "success") {
     const box = document.getElementById("alert-box");
+    if (!box) return;
+    if (alertHideTimer) {
+        clearTimeout(alertHideTimer);
+        alertHideTimer = null;
+    }
     box.textContent = message;
     box.className = `alert ${type}`;
+    box.onclick = hideAlert;
+    const duration = type === "error" ? 6500 : 4500;
+    alertHideTimer = setTimeout(() => {
+        hideAlert();
+    }, duration);
 }
 
 function hideAlert() {
+    if (alertHideTimer) {
+        clearTimeout(alertHideTimer);
+        alertHideTimer = null;
+    }
     const box = document.getElementById("alert-box");
-    box.className = "alert hidden";
+    if (box) box.className = "alert hidden";
 }
 
 function switchAuthTab(tab) {
@@ -468,7 +1339,12 @@ function openEditFromOverview() {
     document.getElementById("event-type").value = currentOverviewEvent.event_type;
     document.getElementById("event-date").value = currentOverviewEvent.event_date;
     document.getElementById("event-attendees").value = currentOverviewEvent.expected_attendees;
-    showOnlyView("event-form-view");
+    const formView = document.getElementById("event-form-view");
+    if (formView) {
+        formView.classList.add("is-modal-overlay");
+        formView.classList.remove("hidden");
+    }
+    _syncModalBackdrop();
 }
 
 async function loadEvents() {
@@ -528,8 +1404,9 @@ async function loadEvents() {
                 </div>`;
             }
         }
+        const featTheme = feat ? getEventTheme(feat.event_type, feat.event_id) : null;
         spotlightEl.innerHTML = feat ? `
-            <div class="spotlight-event" onclick="openOverview('${feat.event_id}')">
+            <div class="spotlight-event spotlight-themed" style="background-image:${featTheme.spotlightGradient}, url('${featTheme.image}');" onclick="openOverview('${feat.event_id}')">
                 <div>
                     <span class="spotlight-tag">${tagPrefix} · ${feat.event_type}</span>
                     <h3>${feat.name}</h3>
@@ -543,12 +1420,11 @@ async function loadEvents() {
         ` : "";
     }
 
-    const themes = ["theme-cobalt", "theme-terracotta", "theme-sage", "theme-plum"];
     const heMonths = ["ינו", "פבר", "מרץ", "אפר", "מאי", "יונ", "יול", "אוג", "ספט", "אוק", "נוב", "דצמ"];
 
     grid.innerHTML = cachedOrganizerEvents
-        .map((ev, idx) => {
-            const theme = themes[idx % themes.length];
+        .map((ev) => {
+            const evTheme = getEventTheme(ev.event_type, ev.event_id);
             let dayStr = "—";
             let monStr = "";
             if (ev.event_date && /^\d{4}-\d{2}-\d{2}/.test(ev.event_date)) {
@@ -557,12 +1433,12 @@ async function loadEvents() {
                 monStr = heMonths[Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1))];
             }
             return `
-            <div class="event-card ev-card">
-                <div class="ev-cover ${theme}" onclick="openOverview('${ev.event_id}')">
+            <div class="event-card ev-card" role="button" tabindex="0" onclick="openOverview('${ev.event_id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${ev.event_id}');}">
+                <div class="ev-cover ev-cover-themed" style="background-image:${evTheme.gradient}, url('${evTheme.image}');">
                     <span class="ev-type-pill">${ev.event_type}</span>
                     <div class="ev-date-badge"><b>${dayStr}</b><span>${monStr}</span></div>
-                    <svg class="wave-cut" viewBox="0 0 400 32" preserveAspectRatio="none" aria-hidden="true">
-                        <path d="M0,18 C110,36 240,0 400,20 L400,32 L0,32 Z" fill="#fffdf9"></path>
+                    <svg class="wave-cut" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true">
+                        <path d="M0,18 C110,32 240,4 400,20 L400,48 L0,48 Z" fill="#fffdf9"></path>
                     </svg>
                 </div>
                 <div class="ev-body">
@@ -571,9 +1447,8 @@ async function loadEvents() {
                         תאריך: <strong>${ev.event_date}</strong> · משתתפים: <strong>${ev.expected_attendees}</strong>
                     </div>
                     <div class="card-actions">
-                        <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
-                        <button type="button" class="btn btn-outline" onclick="openCollabForEventId('${ev.event_id}')">שתף</button>
-                        <button type="button" class="btn btn-danger" onclick="deleteEventById('${ev.event_id}')">מחק</button>
+                        <button type="button" class="btn btn-outline" onclick="event.stopPropagation(); openCollabForEventId('${ev.event_id}')">שתף</button>
+                        <button type="button" class="btn btn-danger" onclick="event.stopPropagation(); deleteEventById('${ev.event_id}')">מחק</button>
                     </div>
                 </div>
             </div>`;
@@ -607,19 +1482,16 @@ async function loadSharedEventsIntoDashboard(organizerId) {
             const ev = s.event;
             const roleLabel = s.role === "co_organizer" ? "מארגן שותף" : "צופה";
             return `
-            <div class="event-card">
+            <div class="event-card shared-event-card" role="button" tabindex="0" onclick="openOverview('${ev.event_id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${ev.event_id}');}">
                 <div>
                     <span class="type-badge">${ev.event_type}</span>
                     <span class="role-pill">${roleLabel}</span>
                     <h3>${ev.name}</h3>
                     <div class="event-meta">
-                        📅 תאריך: <strong>${ev.event_date}</strong><br>
-                        👥 משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong><br>
-                        👤 בעל האירוע: <strong>${ev.organizer_id}</strong>
+                        <span class="meta-icon-row">${UI_ICONS.calendar} תאריך: <strong>${ev.event_date}</strong></span>
+                        <span class="meta-icon-row">${UI_ICONS.users} משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong></span>
+                        <span class="meta-icon-row">${UI_ICONS.user} בעל האירוע: <strong>${ev.organizer_id}</strong></span>
                     </div>
-                </div>
-                <div class="card-actions">
-                    <button type="button" class="btn btn-secondary" onclick="openOverview('${ev.event_id}')">צפה בפרטים</button>
                 </div>
             </div>
         `;
@@ -648,7 +1520,7 @@ function applyOverviewPermissions(accessLevel) {
     toggle("ai-clear-btn", canEdit);
 }
 
-async function openOverview(eventId) {
+async function openOverview(eventId, initialTab = "vendors") {
     hideAlert();
     const organizerId = getActiveOrganizerEmail();
     const { data } = await apiRequest(
@@ -680,8 +1552,17 @@ async function openOverview(eventId) {
     if (typeTextEl) {
         typeTextEl.textContent = currentOverviewEvent.event_type;
     }
+    syncPublicRsvpBar();
 
     showOnlyView("event-overview-view");
+    applyActiveEventTheme(currentOverviewEvent);
+    const collabEventIdEl = document.getElementById("collab-event-id");
+    if (collabEventIdEl) collabEventIdEl.value = currentOverviewEvent.event_id;
+    const addCollabForm = document.getElementById("add-collab-form");
+    if (addCollabForm) addCollabForm.classList.toggle("hidden", currentOverviewAccessLevel !== "owner");
+    loadedEventTabs.clear();
+    expandedVendorIds.clear();
+    expandedGuestIds.clear();
     closeVendorForm();
     closeGuestForm();
     closeTaskForm();
@@ -692,12 +1573,7 @@ async function openOverview(eventId) {
     if (guestSearch) guestSearch.value = "";
     const taskFilter = document.getElementById("task-filter");
     if (taskFilter) taskFilter.value = "";
-    await Promise.all([
-        loadVendors(),
-        loadGuests(),
-        loadTasks(),
-        loadAiHistory(),
-    ]);
+    switchEventTab(initialTab);
 }
 
 /* ==========================================================
@@ -718,6 +1594,38 @@ const PAYMENT_STATUS_LABELS = {
     fully_paid: "שולם במלואו",
 };
 let cachedVendors = [];
+const expandedVendorIds = new Set();
+const expandedGuestIds = new Set();
+
+function toggleVendorDetails(vendorId, event) {
+    if (event && event.target && event.target.closest("button, input, select, label, a")) {
+        return;
+    }
+    const row = document.querySelector(`#vendors-list .vendor-row[data-vendor-id="${vendorId}"]`);
+    if (!row) return;
+    const willExpand = !row.classList.contains("is-expanded");
+    row.classList.toggle("is-expanded", willExpand);
+    if (willExpand) {
+        expandedVendorIds.add(vendorId);
+    } else {
+        expandedVendorIds.delete(vendorId);
+    }
+}
+
+function toggleGuestDetails(guestId, event) {
+    if (event && event.target && event.target.closest("button, input, select, label, a")) {
+        return;
+    }
+    const row = document.querySelector(`#guests-list .vendor-row[data-guest-id="${guestId}"]`);
+    if (!row) return;
+    const willExpand = !row.classList.contains("is-expanded");
+    row.classList.toggle("is-expanded", willExpand);
+    if (willExpand) {
+        expandedGuestIds.add(guestId);
+    } else {
+        expandedGuestIds.delete(guestId);
+    }
+}
 
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -738,6 +1646,7 @@ function daysUntilCurrentEvent() {
 async function loadVendors() {
     if (!currentOverviewEvent) return;
     const container = document.getElementById("vendors-list");
+    if (container && !container.children.length) renderListSkeleton(container, 3);
     const category = document.getElementById("vendor-filter").value;
     let url = `/api/vendors?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
     if (category) url += `&category=${encodeURIComponent(category)}`;
@@ -755,7 +1664,12 @@ async function loadVendors() {
     document.getElementById("vs-balance").textContent = formatShekels(s.balance_due);
 
     if (cachedVendors.length === 0) {
-        container.innerHTML = `<div class="empty-state">${category ? "אין ספקים בקטגוריה זו." : "עדיין לא נוספו ספקים לאירוע. לחץ על \"+ הוסף ספק\" כדי להתחיל."}</div>`;
+        container.innerHTML = `
+            <div class="empty-state empty-state-rich">
+                <div class="empty-state-icon">${UI_ICONS.store}</div>
+                <p>${category ? "אין ספקים בקטגוריה זו." : "עדיין לא נוספו ספקים או הצעות מחיר לאירוע."}</p>
+                ${!category && !isReadOnlyViewer() ? `<button type="button" class="btn btn-primary btn-sm" onclick="openVendorForm()">+ הוסף ספק ראשון</button>` : ""}
+            </div>`;
         return;
     }
 
@@ -765,19 +1679,24 @@ async function loadVendors() {
         const isSelected = Boolean(v.is_selected);
         const owes = v.balance_due > 0;
         const warn = urgent && isSelected && owes;
-        const contact = [v.phone, v.email].filter(Boolean).map(escapeHtml).join(" · ");
         const readOnly = isReadOnlyViewer();
+        const isExpanded = expandedVendorIds.has(v.vendor_id);
+        const detailLines = [];
+        if (v.phone) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">פלאפון:</span> <span dir="ltr">${escapeHtml(v.phone)}</span></div>`);
+        if (v.email) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">אימייל:</span> <span dir="ltr">${escapeHtml(v.email)}</span></div>`);
+        if (v.notes) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">הערות:</span> <span>${escapeHtml(v.notes)}</span></div>`);
+        const detailsHtml = detailLines.length > 0
+            ? detailLines.join("")
+            : `<div class="vendor-detail-line muted-text">לא הוזנו פרטי קשר או הערות.</div>`;
         return `
-        <div class="vendor-row ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"}" data-vendor-id="${v.vendor_id}">
+        <div class="vendor-row vendor-expandable ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"} ${isExpanded ? "is-expanded" : ""}" data-vendor-id="${v.vendor_id}" onclick="toggleVendorDetails('${v.vendor_id}', event)">
             <div class="vendor-main">
-                <label class="vendor-select-pill ${isSelected ? "is-selected" : ""}" title="${isSelected ? "ספק נבחר — נכלל בחישוב העלויות" : "הצעת מחיר בלבד — סמן כדי לבחור ולהכניס לתקציב"}">
+                <label class="vendor-select-pill ${isSelected ? "is-selected" : ""}">
                     <input type="checkbox" class="vendor-select-checkbox" ${isSelected ? "checked" : ""} ${readOnly ? "disabled" : ""} onchange="toggleVendorSelected('${v.vendor_id}', this.checked, this)">
                     <span>${isSelected ? "✓ נבחר" : "בחר לתקציב"}</span>
                 </label>
                 <span class="role-pill">${escapeHtml(VENDOR_CATEGORY_LABELS[v.category] || v.category)}</span>
                 <strong>${escapeHtml(v.name)}</strong>
-                ${contact ? `<span class="muted-text">${contact}</span>` : ""}
-                ${v.notes ? `<span class="muted-text vendor-notes">${escapeHtml(v.notes)}</span>` : ""}
                 ${warn ? `<span class="vendor-warning">⚠️ נותרו ${days} ימים לאירוע ויש יתרה פתוחה</span>` : ""}
             </div>
             <div class="vendor-money">
@@ -793,6 +1712,9 @@ async function loadVendors() {
                 <button type="button" class="btn btn-outline btn-sm" onclick="openVendorForm('${v.vendor_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteVendor('${v.vendor_id}')">מחק</button>
             </div>`}
+            <div class="vendor-details-panel">
+                ${detailsHtml}
+            </div>
         </div>`;
     }).join("");
 }
@@ -875,7 +1797,13 @@ async function toggleVendorSelected(vendorId, isSelected, checkboxEl = null) {
 
 async function deleteVendor(vendorId) {
     const v = cachedVendors.find((x) => x.vendor_id === vendorId);
-    if (!confirm(`למחוק את הספק "${v ? v.name : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "מחיקת ספק",
+        message: `אתה בטוח שאתה רוצה למחוק את הספק "${v ? v.name : ""}"?`,
+        confirmText: "מחק",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/vendors/delete", "POST", { vendor_id: vendorId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadVendors();
@@ -913,6 +1841,7 @@ async function loadGuests() {
     if (!currentOverviewEvent) return;
     const container = document.getElementById("guests-list");
     if (!container) return;
+    if (!container.children.length) renderListSkeleton(container, 3);
     const status = document.getElementById("guest-filter").value;
     const search = document.getElementById("guest-search").value.trim();
     let url = `/api/guests?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
@@ -943,11 +1872,15 @@ async function loadGuests() {
     }
 
     if (cachedGuests.length === 0) {
-        container.innerHTML = `<div class="empty-state">אין מוזמנים להצגה. לחץ על "+ הוסף מוזמן" כדי להתחיל.</div>`;
+        container.innerHTML = `
+            <div class="empty-state empty-state-rich">
+                <div class="empty-state-icon">${UI_ICONS.guestsEmpty}</div>
+                <p>אין עדיין מוזמנים להצגה.</p>
+                ${!isReadOnlyViewer() ? `<button type="button" class="btn btn-primary btn-sm" onclick="openGuestForm()">+ הוסף מוזמן ראשון</button>` : ""}
+            </div>`;
         return;
     }
     container.innerHTML = cachedGuests.map((g) => {
-        const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
         const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "ללא הגבלה";
         const maxAttr = g.max_guests !== null && g.max_guests !== undefined ? `max="${g.max_guests}"` : "";
         const attVal = g.attending_count ?? g.headcount ?? 0;
@@ -956,37 +1889,49 @@ async function loadGuests() {
         const readOnly = isReadOnlyViewer();
         const disabledAttr = readOnly ? "disabled" : "";
         const safeName = escapeHtml(g.name);
+        const isExpanded = expandedGuestIds.has(g.guest_id);
+        const detailLines = [];
+        if (g.phone) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">פלאפון:</span> <span dir="ltr">${escapeHtml(g.phone)}</span></div>`);
+        if (g.email) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">אימייל:</span> <span dir="ltr">${escapeHtml(g.email)}</span></div>`);
+        if (g.dietary_notes) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">הערות:</span> <span>${escapeHtml(g.dietary_notes)}</span></div>`);
+        const detailsHtml = detailLines.length > 0
+            ? detailLines.join("")
+            : `<div class="vendor-detail-line muted-text">לא הוזנו פרטי קשר או הערות.</div>`;
         return `
-        <div class="vendor-row" data-guest-id="${g.guest_id}">
+        <div class="vendor-row vendor-expandable ${isExpanded ? "is-expanded" : ""}" data-guest-id="${g.guest_id}" onclick="toggleGuestDetails('${g.guest_id}', event)">
             <div class="vendor-main">
                 <span class="role-pill">${escapeHtml(RSVP_LABELS[g.rsvp_status] || g.rsvp_status)}</span>
                 <strong>${safeName}</strong>
-                <span class="muted-text">${contact}</span>
-                ${g.dietary_notes ? `<span class="muted-text vendor-notes">🍽️ ${escapeHtml(g.dietary_notes)}</span>` : ""}
             </div>
             <div class="vendor-money guest-split-controls">
-                <span class="guest-quota-badge" title="מקסימום נפשות להזמנה">מכסה: <strong>${maxLabel}</strong></span>
+                <span class="guest-quota-badge">מכסה: <strong>${maxLabel}</strong></span>
                 <div class="guest-split-inline" data-guest-id="${g.guest_id}" data-max-guests="${g.max_guests ?? ""}" data-orig-att="${attVal}" data-orig-may="${mayVal}" data-orig-dec="${decVal}">
-                    <label class="split-chip split-attending" title="מגיעים">
-                        <span>✅</span>
+                    <label class="split-chip split-attending">
+                        <span class="chip-icon">${UI_ICONS.check}</span>
                         <input type="number" class="guest-split-input" data-field="attending_count" min="0" ${maxAttr} value="${attVal}" aria-label="מגיעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
                     </label>
-                    <label class="split-chip split-maybe" title="לא יודעים / אולי">
-                        <span>❓</span>
+                    <label class="split-chip split-maybe">
+                        <span class="chip-icon">${UI_ICONS.maybe}</span>
                         <input type="number" class="guest-split-input" data-field="maybe_count" min="0" ${maxAttr} value="${mayVal}" aria-label="לא יודעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
                     </label>
-                    <label class="split-chip split-declined" title="לא מגיעים">
-                        <span>❌</span>
+                    <label class="split-chip split-declined">
+                        <span class="chip-icon">${UI_ICONS.cross}</span>
                         <input type="number" class="guest-split-input" data-field="declined_count" min="0" ${maxAttr} value="${decVal}" aria-label="לא מגיעים עבור ${safeName}" ${disabledAttr} oninput="onInlineSplitInput(this)" onkeydown="onInlineSplitKeydown(event, '${g.guest_id}')">
                     </label>
-                    ${readOnly ? "" : `<button type="button" class="btn btn-primary btn-sm guest-split-save" onclick="saveInlineGuestSplit('${g.guest_id}')" title="שמור עדכון כמות משתתפים" disabled>שמור</button>`}
+                    ${readOnly ? "" : `<button type="button" class="btn btn-primary btn-sm guest-split-save" onclick="saveInlineGuestSplit('${g.guest_id}')" disabled>שמור</button>`}
                 </div>
             </div>
             <div class="vendor-actions guest-actions">
                 <div class="guest-action-group guest-share-group">
-                    <button type="button" class="btn btn-outline btn-sm" onclick="copyRsvpLink('${g.rsvp_token}')">קישור RSVP</button>
-                    <button type="button" class="btn btn-whatsapp btn-sm" onclick="shareRsvpWhatsApp('${g.guest_id}')" title="${g.phone ? `שלח הזמנה בווטסאפ ל-${escapeHtml(g.phone)}` : "פתח ווטסאפ לשיתוף קישור ההזמנה"}">ווטסאפ</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="shareRsvpEmail('${g.guest_id}')" title="${g.email ? `שלח הזמנה במייל ל-${escapeHtml(g.email)}` : "פתח מייל לשיתוף קישור ההזמנה"}">מייל</button>
+                    <button type="button" class="btn btn-outline btn-icon-only" data-action="copy-rsvp" onclick="copyRsvpLink('${g.rsvp_token}')" aria-label="העתק קישור RSVP אישי">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                    </button>
+                    <button type="button" class="btn btn-whatsapp btn-icon-only" onclick="shareRsvpWhatsApp('${g.guest_id}')" aria-label="שלח בווטסאפ">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.95L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.55 0 11.89-5.34 11.9-11.9a11.82 11.82 0 0 0-3.45-8.42Zm-8.46 18.3h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.22-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.52-5.23c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.87-9.86 9.87Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg>
+                    </button>
+                    <button type="button" class="btn btn-outline btn-icon-only" onclick="shareRsvpEmail('${g.guest_id}')" aria-label="שלח במייל">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+                    </button>
                 </div>
                 ${readOnly ? "" : `
                 <span class="guest-actions-divider" aria-hidden="true"></span>
@@ -994,6 +1939,9 @@ async function loadGuests() {
                     <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>
                 </div>`}
+            </div>
+            <div class="vendor-details-panel">
+                ${detailsHtml}
             </div>
         </div>`;
     }).join("");
@@ -1205,7 +2153,13 @@ async function saveInlineGuestSplit(guestId) {
 
 async function deleteGuest(guestId) {
     const g = cachedGuests.find((x) => x.guest_id === guestId);
-    if (!confirm(`להסיר את המוזמן "${g ? g.name : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "הסרת מוזמן",
+        message: `אתה בטוח שאתה רוצה להסיר את המוזמן "${g ? g.name : ""}"?`,
+        confirmText: "הסר",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/guests/delete", "POST", { guest_id: guestId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadGuests();
@@ -1261,6 +2215,176 @@ function shareRsvpEmail(guestId) {
     window.open(`https://mail.google.com/mail/?${params.toString()}`, "_blank", "noopener,noreferrer");
 }
 
+function syncPublicRsvpBar() {
+    const input = document.getElementById("public-rsvp-max-guests");
+    const saveBtn = document.getElementById("public-rsvp-save-btn");
+    if (!currentOverviewEvent) return;
+    if (input) {
+        input.value = currentOverviewEvent.public_rsvp_max_guests !== null && currentOverviewEvent.public_rsvp_max_guests !== undefined
+            ? currentOverviewEvent.public_rsvp_max_guests
+            : "";
+        input.disabled = isReadOnlyViewer();
+    }
+    if (saveBtn) {
+        saveBtn.classList.toggle("hidden", isReadOnlyViewer());
+    }
+}
+
+function _getOpenJoinUrl() {
+    if (!currentOverviewEvent || !currentOverviewEvent.public_rsvp_token) return "";
+    return `${window.location.origin}/?join=${encodeURIComponent(currentOverviewEvent.public_rsvp_token)}`;
+}
+
+function _buildOpenJoinInviteMessage() {
+    const url = _getOpenJoinUrl();
+    const eventName = currentOverviewEvent?.name || "האירוע";
+    const eventDate = currentOverviewEvent?.event_date ? ` (${currentOverviewEvent.event_date})` : "";
+    const maxG = currentOverviewEvent?.public_rsvp_max_guests;
+    const quotaLine = maxG !== null && maxG !== undefined
+        ? `\nניתן לרשום עד ${maxG} נפשות בהרשמה זו.`
+        : "";
+    const subject = `הזמנה להרשמה לאירוע: ${eventName}`;
+    const body = `שלום!\nהוזמנתם לאירוע "${eventName}"${eventDate}.${quotaLine}\nלהרשמה ואישור הגעה לחצו על הקישור:\n${url}`;
+    return { url, subject, body };
+}
+
+async function savePublicRsvpSettings() {
+    if (!currentOverviewEvent) return;
+    hideAlert();
+    const raw = (document.getElementById("public-rsvp-max-guests")?.value || "").trim();
+    const maxVal = raw === "" ? null : parseInt(raw, 10);
+    const { data } = await apiRequest("/api/events/public-rsvp", "POST", {
+        event_id: currentOverviewEvent.event_id,
+        public_rsvp_max_guests: maxVal,
+    });
+    if (!data.ok) {
+        showAlert(data.error || "שגיאה בשמירת הגדרות קישור ההרשמה.", "error");
+        return;
+    }
+    currentOverviewEvent = data.event;
+    syncPublicRsvpBar();
+    showAlert(data.message || "הגדרות קישור ההרשמה עודכנו.", "success");
+}
+
+function copyOpenJoinLink() {
+    const url = _getOpenJoinUrl();
+    if (!url) {
+        showAlert("קישור ההרשמה אינו זמין כרגע.", "error");
+        return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).catch(() => { });
+    }
+    showAlert(`קישור ההרשמה הכללי הועתק: ${url}`, "success");
+}
+
+function shareOpenJoinWhatsApp() {
+    const { url, body } = _buildOpenJoinInviteMessage();
+    if (!url) return;
+    window.open(`https://wa.me/?text=${encodeURIComponent(body)}`, "_blank", "noopener,noreferrer");
+}
+
+function shareOpenJoinEmail() {
+    const { url, subject, body } = _buildOpenJoinInviteMessage();
+    if (!url) return;
+    const params = new URLSearchParams({ view: "cm", fs: "1", su: subject, body });
+    window.open(`https://mail.google.com/mail/?${params.toString()}`, "_blank", "noopener,noreferrer");
+}
+
+let currentPublicJoinMaxGuests = null;
+
+function updatePublicJoinQuotaHint() {
+    const liveEl = document.getElementById("join-quota-live");
+    if (!liveEl) return;
+    const att = Math.max(0, parseInt(document.getElementById("join-attending-count")?.value || "0", 10) || 0);
+    const may = Math.max(0, parseInt(document.getElementById("join-maybe-count")?.value || "0", 10) || 0);
+    const dec = Math.max(0, parseInt(document.getElementById("join-declined-count")?.value || "0", 10) || 0);
+    const total = att + may + dec;
+    if (currentPublicJoinMaxGuests === null) {
+        liveEl.textContent = `סה״כ נפשות שהוזנו: ${total} (ללא הגבלת מקסימום).`;
+        liveEl.style.color = "";
+    } else if (total > currentPublicJoinMaxGuests) {
+        liveEl.textContent = `חריגה מהמכסה: ${total} מתוך מקסימום ${currentPublicJoinMaxGuests} נפשות.`;
+        liveEl.style.color = "#b91c1c";
+    } else {
+        const remaining = currentPublicJoinMaxGuests - total;
+        liveEl.textContent = `סה״כ ${total} מתוך ${currentPublicJoinMaxGuests} נפשות (נותרו ${remaining}).`;
+        liveEl.style.color = "";
+    }
+}
+
+async function openPublicJoinPortal(token) {
+    setNavbarVisible(false);
+    showOnlyView("public-join-view");
+    hideAlert();
+    const form = document.getElementById("public-join-form");
+    const successBox = document.getElementById("join-success-box");
+    if (form) form.classList.remove("hidden");
+    if (successBox) successBox.classList.add("hidden");
+
+    const { data } = await apiRequest(`/api/rsvp/open?token=${encodeURIComponent(token)}`, "GET");
+    if (!data.ok) {
+        document.getElementById("join-event-info").textContent = data.error || "קישור ההרשמה אינו תקף.";
+        if (form) form.classList.add("hidden");
+        return;
+    }
+    const ev = data.event;
+    document.getElementById("join-token-input").value = token;
+    document.getElementById("join-event-info").textContent = `אירוע: ${ev.name} (${ev.event_date})`;
+    currentPublicJoinMaxGuests = ev.public_rsvp_max_guests !== null && ev.public_rsvp_max_guests !== undefined
+        ? Number(ev.public_rsvp_max_guests)
+        : null;
+    const badgeEl = document.getElementById("join-quota-badge");
+    if (badgeEl) {
+        badgeEl.textContent = currentPublicJoinMaxGuests !== null
+            ? `ניתן לרשום עד ${currentPublicJoinMaxGuests} נפשות (כולל אותך).`
+            : "ניתן לרשום כל כמות משתתפים (ללא הגבלה).";
+    }
+    ["join-attending-count", "join-maybe-count", "join-declined-count"].forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (currentPublicJoinMaxGuests !== null) el.setAttribute("max", String(currentPublicJoinMaxGuests));
+        else el.removeAttribute("max");
+    });
+    document.getElementById("join-attending-count").value = 1;
+    document.getElementById("join-maybe-count").value = 0;
+    document.getElementById("join-declined-count").value = 0;
+    updatePublicJoinQuotaHint();
+}
+
+async function handleSubmitPublicJoin(event) {
+    event.preventDefault();
+    hideAlert();
+    const payload = {
+        token: document.getElementById("join-token-input").value,
+        name: document.getElementById("join-guest-name").value,
+        phone: document.getElementById("join-guest-phone").value,
+        email: document.getElementById("join-guest-email").value,
+        attending_count: parseInt(document.getElementById("join-attending-count").value || "0", 10),
+        maybe_count: parseInt(document.getElementById("join-maybe-count").value || "0", 10),
+        declined_count: parseInt(document.getElementById("join-declined-count").value || "0", 10),
+        dietary_notes: document.getElementById("join-dietary").value,
+    };
+    const { data } = await apiRequest("/api/rsvp/open", "POST", payload);
+    if (!data.ok) {
+        showAlert(data.error || "שגיאה בהרשמה לאירוע.", "error");
+        return;
+    }
+    showAlert(data.message || "נרשמת לאירוע בהצלחה!", "success");
+    const form = document.getElementById("public-join-form");
+    const successBox = document.getElementById("join-success-box");
+    const successText = document.getElementById("join-success-text");
+    const personalLink = document.getElementById("join-personal-link");
+    if (form) form.classList.add("hidden");
+    if (successBox) successBox.classList.remove("hidden");
+    if (successText && data.guest) {
+        successText.textContent = `תודה ${data.guest.name}! הרשמתך נקלטה (✅ ${data.guest.attending_count} · ❓ ${data.guest.maybe_count} · ❌ ${data.guest.declined_count}).`;
+    }
+    if (personalLink && data.guest && data.guest.rsvp_token) {
+        personalLink.href = `/?rsvp=${encodeURIComponent(data.guest.rsvp_token)}`;
+    }
+}
+
 function updateRsvpQuotaHint() {
     const liveEl = document.getElementById("rsvp-quota-live");
     if (!liveEl) return;
@@ -1302,8 +2426,8 @@ async function openPublicRsvpPortal(token) {
     const badgeEl = document.getElementById("rsvp-quota-badge");
     if (badgeEl) {
         badgeEl.textContent = currentPublicRsvpMaxGuests !== null
-            ? `מכסת נפשות להזמנה זו: עד ${currentPublicRsvpMaxGuests} נפשות (ניתן לפצל בין מגיעים, לא יודעים ולא מגיעים, או למלא חלקית).`
-            : "מכסת נפשות להזמנה זו: ללא הגבלה — ניתן לפצל בחופשיות בין מגיעים, לא יודעים ולא מגיעים.";
+            ? `מכסת נפשות להזמנה זו: עד ${currentPublicRsvpMaxGuests} נפשות.`
+            : "מכסת נפשות להזמנה זו: ללא הגבלה.";
     }
 
     const attEl = document.getElementById("rsvp-attending-count");
@@ -1355,6 +2479,7 @@ async function loadTasks() {
     if (!currentOverviewEvent) return;
     const container = document.getElementById("tasks-list");
     if (!container) return;
+    if (!container.children.length) renderListSkeleton(container, 3);
     const status = document.getElementById("task-filter").value;
     let url = `/api/tasks?event_id=${encodeURIComponent(currentOverviewEvent.event_id)}`;
     if (status) url += `&status=${encodeURIComponent(status)}`;
@@ -1368,11 +2493,19 @@ async function loadTasks() {
     const s = data.summary;
     document.getElementById("ts-total").textContent = s.total_tasks;
     document.getElementById("ts-todo").textContent = s.todo + s.in_progress;
+    document.getElementById("ts-todo").textContent = s.todo;
+    const inProgEl = document.getElementById("ts-in-progress");
+    if (inProgEl) inProgEl.textContent = s.in_progress;
     document.getElementById("ts-done").textContent = s.done;
     document.getElementById("ts-pct").textContent = `${s.completion_pct}%`;
 
     if (cachedTasks.length === 0) {
-        container.innerHTML = `<div class="empty-state">אין משימות לאירוע זה. לחץ על "+ הוסף משימה" כדי להתחיל.</div>`;
+        container.innerHTML = `
+            <div class="empty-state empty-state-rich">
+                <div class="empty-state-icon">${UI_ICONS.checklist}</div>
+                <p>אין עדיין משימות להצגה.</p>
+                ${!status && !isReadOnlyViewer() ? `<button type="button" class="btn btn-primary btn-sm" onclick="openTaskForm()">+ הוסף משימה ראשונה</button>` : ""}
+            </div>`;
         return;
     }
     container.innerHTML = cachedTasks.map((t) => `
@@ -1455,21 +2588,31 @@ async function updateTaskStatus(taskId, status) {
 
 async function deleteTask(taskId) {
     const t = cachedTasks.find((x) => x.task_id === taskId);
-    if (!confirm(`למחוק את המשימה "${t ? t.title : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "מחיקת משימה",
+        message: `אתה בטוח שאתה רוצה למחוק את המשימה "${t ? t.title : ""}"?`,
+        confirmText: "מחק",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/tasks/delete", "POST", { task_id: taskId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadTasks();
 }
 
-function renderAiMessages(messages) {
+function renderAiMessages(messages, options = {}) {
+    const { thinking = false, preserveScroll = true } = options;
     cachedAiMessages = Array.isArray(messages) ? messages : [];
     const box = document.getElementById("ai-chat-messages");
     if (!box) return;
-    if (cachedAiMessages.length === 0) {
+    const prevScrollTop = box.scrollTop;
+
+    if (cachedAiMessages.length === 0 && !thinking) {
         box.innerHTML = `<div class="empty-state">עדיין אין הודעות בצ'אט. לחץ על אחד מכפתורי ההמלצות המהירות למעלה או כתוב שאלה על האירוע.</div>`;
         return;
     }
-    box.innerHTML = cachedAiMessages.map((m) => {
+
+    const msgsHtml = cachedAiMessages.map((m) => {
         const isUser = m.role === "user";
         const sourceBadge = isUser
             ? "אתה"
@@ -1482,7 +2625,41 @@ function renderAiMessages(messages) {
             <div class="ai-msg-body">${escapeHtml(m.content)}</div>
         </div>`;
     }).join("");
-    box.scrollTop = box.scrollHeight;
+
+    const thinkingHtml = thinking ? `
+        <div class="ai-msg ai-msg-assistant ai-msg-thinking" aria-live="polite">
+            <div class="ai-msg-meta">Evento AI</div>
+            <div class="ai-msg-body ai-thinking-indicator">
+                <span>חושב</span><span class="ai-dots" aria-hidden="true"><span>.</span><span>.</span><span>.</span></span>
+            </div>
+        </div>` : "";
+
+    box.innerHTML = msgsHtml + thinkingHtml;
+    if (preserveScroll) {
+        box.scrollTop = prevScrollTop;
+    } else {
+        box.scrollTop = box.scrollHeight;
+    }
+    updateAiScrollBottomBtn();
+}
+
+function scrollAiChatToBottom(smooth = true) {
+    const box = document.getElementById("ai-chat-messages");
+    if (!box) return;
+    if (smooth && typeof box.scrollTo === "function") {
+        box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+    } else {
+        box.scrollTop = box.scrollHeight;
+    }
+    updateAiScrollBottomBtn();
+}
+
+function updateAiScrollBottomBtn() {
+    const box = document.getElementById("ai-chat-messages");
+    const btn = document.getElementById("ai-scroll-bottom-btn");
+    if (!box || !btn) return;
+    const distanceFromBottom = box.scrollHeight - box.scrollTop - box.clientHeight;
+    btn.classList.toggle("hidden", distanceFromBottom <= 36);
 }
 
 async function loadAiHistory() {
@@ -1495,9 +2672,11 @@ async function loadAiHistory() {
         cachedAiMessages = [];
         const box = document.getElementById("ai-chat-messages");
         if (box) box.innerHTML = `<p class="muted-text">${escapeHtml(data.error)}</p>`;
+        updateAiScrollBottomBtn();
         return;
     }
-    renderAiMessages(data.messages);
+    renderAiMessages(data.messages, { preserveScroll: true });
+    renderAiMessages(data.messages, { preserveScroll: false });
 }
 
 async function handleSendAiMessage(event) {
@@ -1508,18 +2687,30 @@ async function handleSendAiMessage(event) {
     const message = input.value.trim();
     if (!message) return;
 
+    const previousMessages = [...cachedAiMessages];
+    input.value = "";
     btn.disabled = true;
+
+    // Immediately show the user's prompt in the chat + thinking indicator
+    renderAiMessages([...previousMessages, { role: "user", content: message }], {
+        thinking: true,
+        preserveScroll: true,
+    });
+
     try {
         const { data } = await apiRequest("/api/ai/chat", "POST", {
             event_id: currentOverviewEvent.event_id,
             message,
         });
         if (!data.ok) {
+            renderAiMessages(previousMessages, { preserveScroll: true });
+            input.value = message;
             showAlert(data.error, "error");
             return;
         }
-        input.value = "";
-        renderAiMessages([...cachedAiMessages, data.user_message, data.assistant_message]);
+        renderAiMessages([...previousMessages, data.user_message, data.assistant_message], {
+            preserveScroll: true,
+        });
     } finally {
         btn.disabled = false;
     }
@@ -1528,20 +2719,29 @@ async function handleSendAiMessage(event) {
 async function requestAiRecommendations(focus = "all") {
     if (!currentOverviewEvent) return;
     hideAlert();
+    const previousMessages = [...cachedAiMessages];
+    renderAiMessages(previousMessages, { thinking: true, preserveScroll: true });
     const { data } = await apiRequest("/api/ai/recommendations", "POST", {
         event_id: currentOverviewEvent.event_id,
         focus,
     });
     if (!data.ok) {
+        renderAiMessages(previousMessages, { preserveScroll: true });
         showAlert(data.error, "error");
         return;
     }
-    renderAiMessages([...cachedAiMessages, data.assistant_message]);
+    renderAiMessages([...previousMessages, data.assistant_message], { preserveScroll: true });
 }
 
 async function handleClearAiHistory() {
     if (!currentOverviewEvent) return;
-    if (!confirm("לנקות את היסטוריית הצ'אט של עוזר ה-AI עבור אירוע זה?")) return;
+    const ok = await openConfirmModal({
+        title: "ניקוי היסטוריית צ'אט",
+        message: "אתה בטוח שאתה רוצה לנקות את היסטוריית הצ'אט של עוזר ה-AI עבור אירוע זה?",
+        confirmText: "נקה היסטוריה",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/ai/clear", "POST", {
         event_id: currentOverviewEvent.event_id,
     });
@@ -1568,6 +2768,13 @@ async function handleSaveEvent(event) {
 
     let endpoint = "/api/events/create";
     if (editId) {
+        const confirmed = await openConfirmModal({
+            title: "אישור עדכון אירוע",
+            message: "אתה בטוח שאתה רוצה לעדכן את פרטי האירוע?",
+            confirmText: "כן, עדכן",
+            isDanger: false,
+        });
+        if (!confirmed) return;
         endpoint = "/api/events/update";
         payload.event_id = editId;
     }
@@ -1578,12 +2785,30 @@ async function handleSaveEvent(event) {
         return;
     }
 
+    const wasModal = Boolean(document.getElementById("event-form-view")?.classList.contains("is-modal-overlay"));
+    if (wasModal) {
+        closeEventFormModal();
+        showAlert(data.message, "success");
+        await openOverview(editId, currentEventTab);
+        return;
+    }
     showAlert(data.message, "success");
     showEventsDashboard();
 }
 
 async function deleteEventById(eventId) {
     hideAlert();
+    const ev = cachedOrganizerEvents.find((x) => x.event_id === eventId)
+        || (currentOverviewEvent && currentOverviewEvent.event_id === eventId ? currentOverviewEvent : null);
+    const evLabel = ev && ev.name ? ` "${ev.name}"` : "";
+    const confirmed = await openConfirmModal({
+        title: "אישור מחיקת אירוע",
+        message: `אתה בטוח שאתה רוצה למחוק את האירוע${evLabel}?`,
+        confirmText: "כן, מחק",
+        isDanger: true,
+    });
+    if (!confirmed) return;
+
     const { data } = await apiRequest("/api/events/delete", "POST", {
         event_id: eventId,
         organizer_id: getActiveOrganizerEmail(),
@@ -1602,65 +2827,21 @@ async function deleteFromOverview() {
 }
 
 /* ==========================================================
-   EVENT COLLABORATION HANDLERS (MODULE 3 - EPIC 10)
+   EVENT COLLABORATION HANDLERS (MODULE 3 - EPIC 10, ארגון משותף)
    ========================================================== */
-
-async function showCollaborationView(preselectedEventId = "") {
-    setNavbarVisible(true);
-    setActiveNavTab("collab");
-    showOnlyView("collaboration-view");
-
-    // Fetch shared-with-me in parallel with the organizer's own events
-    const organizerId = getActiveOrganizerEmail();
-    const sharedPromise = refreshSharedWithMe();
-    const { data } = await apiRequest(`/api/events?organizer_id=${encodeURIComponent(organizerId)}`, "GET");
-    cachedOrganizerEvents = data.ok && data.events ? data.events : [];
-
-    const selectEl = document.getElementById("collab-event-select");
-    const eventIdInput = document.getElementById("collab-event-id");
-
-    if (cachedOrganizerEvents.length === 0) {
-        selectEl.innerHTML = `<option value="">-- אין לך עדיין אירועים (צור אירוע בלשונית 'האירועים שלי') --</option>`;
-        eventIdInput.value = "";
-    } else {
-        selectEl.innerHTML = cachedOrganizerEvents
-            .map((ev) => `<option value="${ev.event_id}">${ev.name} (${ev.event_date})</option>`)
-            .join("");
-
-        if (preselectedEventId) {
-            selectEl.value = preselectedEventId;
-            eventIdInput.value = preselectedEventId;
-        } else {
-            selectEl.value = cachedOrganizerEvents[0].event_id;
-            eventIdInput.value = cachedOrganizerEvents[0].event_id;
-        }
-    }
-
-    await Promise.all([refreshCollaborators(), sharedPromise]);
-}
-
-function onCollabEventSelectChange() {
-    const selectedId = document.getElementById("collab-event-select").value;
-    document.getElementById("collab-event-id").value = selectedId || "";
-    refreshCollaborators();
-}
 
 function openCollabForEventId(eventId) {
     hideAlert();
-    showCollaborationView(eventId);
-}
-
-function openCollabForCurrentEvent() {
-    if (!currentOverviewEvent) return;
-    openCollabForEventId(currentOverviewEvent.event_id);
+    openOverview(eventId, "collab");
 }
 
 async function handleAddCollaborator(event) {
     event.preventDefault();
     hideAlert();
 
+    const eventId = currentOverviewEvent ? currentOverviewEvent.event_id : (document.getElementById("collab-event-id")?.value || "").trim();
     const payload = {
-        event_id: document.getElementById("collab-event-id").value.trim(),
+        event_id: eventId,
         owner_organizer_id: getActiveOrganizerEmail(),
         collaborator_email: document.getElementById("collab-target-email").value.trim(),
         role: document.getElementById("collab-role").value,
@@ -1679,8 +2860,9 @@ async function handleAddCollaborator(event) {
 
 async function removeCollaborator(collaboratorEmail) {
     hideAlert();
+    const eventId = currentOverviewEvent ? currentOverviewEvent.event_id : (document.getElementById("collab-event-id")?.value || "").trim();
     const payload = {
-        event_id: document.getElementById("collab-event-id").value.trim(),
+        event_id: eventId,
         owner_organizer_id: getActiveOrganizerEmail(),
         collaborator_email: collaboratorEmail,
     };
@@ -1696,15 +2878,16 @@ async function removeCollaborator(collaboratorEmail) {
 }
 
 async function refreshCollaborators() {
-    const eventId = document.getElementById("collab-event-id").value.trim();
+    const eventId = currentOverviewEvent ? currentOverviewEvent.event_id : (document.getElementById("collab-event-id")?.value || "").trim();
     const container = document.getElementById("collaborators-list");
+    if (!container) return;
     if (!eventId) {
-        container.innerHTML = `<p class="muted-text">בחר אירוע מהרשימה למעלה כדי לצפות ולנהל את השותפים שלו.</p>`;
+        container.innerHTML = `<p class="muted-text">לא נבחר אירוע.</p>`;
         return;
     }
 
-    const selectedEv = cachedOrganizerEvents.find((ev) => ev.event_id === eventId);
-    const eventDisplayName = selectedEv ? `"${selectedEv.name}"` : "האירוע הנבחר";
+    const eventDisplayName = currentOverviewEvent ? `"${currentOverviewEvent.name}"` : "האירוע";
+    const canManage = currentOverviewAccessLevel === "owner";
 
     const { data } = await apiRequest(
         `/api/collaboration/list?event_id=${encodeURIComponent(eventId)}`,
@@ -1724,39 +2907,10 @@ async function refreshCollaborators() {
                     <strong>${c.collaborator_email}</strong>
                     <span class="role-pill">${c.role === "co_organizer" ? "מארגן שותף" : "צופה"}</span>
                 </div>
-                <button type="button" class="btn btn-danger btn-sm" onclick="removeCollaborator('${c.collaborator_email}')">הסר שותף</button>
+                ${canManage ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeCollaborator('${c.collaborator_email}')">הסר שותף</button>` : ""}
             </div>
         `
         )
-        .join("");
-}
-
-async function refreshSharedWithMe() {
-    const myEmail = getActiveOrganizerEmail();
-    const container = document.getElementById("shared-with-me-list");
-    const { data } = await apiRequest(
-        `/api/collaboration/shared-with-me?email=${encodeURIComponent(myEmail)}`,
-        "GET"
-    );
-
-    if (!data.ok || !data.shared_events || data.shared_events.length === 0) {
-        container.innerHTML = `<p class="muted-text">אין כרגע אירועים שמארגנים אחרים שיתפו עם הכתובת <strong>${myEmail}</strong>.</p>`;
-        return;
-    }
-
-    container.innerHTML = data.shared_events
-        .map((s) => {
-            const evTitle = s.event ? `${s.event.name} (${s.event.event_date})` : "אירוע משותף";
-            return `
-            <div class="collab-row">
-                <div>
-                    <strong>${evTitle}</strong><br>
-                    <span class="muted-text small">בעל האירוע: ${s.owner_organizer_id}</span>
-                </div>
-                <span class="role-pill">${s.role === "co_organizer" ? "מארגן שותף" : "צופה"}</span>
-            </div>
-        `;
-        })
         .join("");
 }
 
@@ -1786,6 +2940,11 @@ async function refreshDevEmails() {
 
 async function restoreSessionOnLoad() {
     const params = new URLSearchParams(window.location.search);
+    const joinToken = params.get("join");
+    if (joinToken) {
+        await openPublicJoinPortal(joinToken);
+        return;
+    }
     const rsvpToken = params.get("rsvp");
     if (rsvpToken) {
         await openPublicRsvpPortal(rsvpToken);
@@ -2030,24 +3189,11 @@ function toggleAuthMailbox() {
 })();
 
 
-function scrollToEventSection(sectionId, btnEl) {
-    const el = document.getElementById(sectionId);
-    if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        el.classList.remove("section-pulse");
-        void el.offsetWidth;
-        el.classList.add("section-pulse");
-    }
-    if (btnEl) {
-        document.querySelectorAll("#event-dock button").forEach((b) => b.classList.remove("active"));
-        btnEl.classList.add("active");
-    }
-}
-
 function focusAiAssistant() {
+    switchEventTab("ai");
     const el = document.getElementById("ai-assistant-section");
     if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "center" });
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
         el.classList.remove("section-pulse");
         void el.offsetWidth;
         el.classList.add("section-pulse");
@@ -2055,7 +3201,7 @@ function focusAiAssistant() {
     setTimeout(() => {
         const input = document.getElementById("ai-chat-input");
         if (input) input.focus();
-    }, 320);
+    }, 220);
 }
 
 
@@ -2070,6 +3216,26 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        const photoModal = document.getElementById("profile-photo-modal");
+        if (photoModal && !photoModal.classList.contains("hidden")) {
+            closeProfilePhotoModal();
+            return;
+        }
+        const confirmModal = document.getElementById("confirm-modal");
+        if (confirmModal && !confirmModal.classList.contains("hidden")) {
+            closeConfirmModal(false);
+            return;
+        }
+        const themePicker = document.getElementById("event-theme-picker");
+        if (themePicker && !themePicker.classList.contains("hidden")) {
+            toggleEventThemePicker(false);
+            return;
+        }
+        const formView = document.getElementById("event-form-view");
+        if (formView && formView.classList.contains("is-modal-overlay") && !formView.classList.contains("hidden")) {
+            closeEventFormModal();
+            return;
+        }
         const panel = document.getElementById("dev-mailbox-panel");
         if (panel) panel.classList.remove("drawer-open");
     }

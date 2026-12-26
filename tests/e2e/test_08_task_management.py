@@ -11,8 +11,10 @@ def run() -> None:
         page = browser.new_page()
         register_and_login_ui(page, prefix="tc08")
         create_event_ui(page, name="אירוע משימות", event_type="Party", attendees=60)
-        page.click("#events-grid button:has-text('צפה בפרטים')")
-        page.wait_for_selector("#tasks-section", timeout=10000)
+        page.click("#events-grid .event-card.ev-card")
+        page.wait_for_selector("#top-subbar button[data-event-tab='tasks']", timeout=10000)
+        page.click("#top-subbar button[data-event-tab='tasks']")
+        page.wait_for_selector("#tasks-section:not(.hidden)", timeout=10000)
 
         page.click("#task-add-btn")
         page.fill("#task-title", "אישור תפריט קייטרינג")

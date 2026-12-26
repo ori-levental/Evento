@@ -35,10 +35,15 @@ CREATE TABLE IF NOT EXISTS events (
     event_type TEXT NOT NULL,
     event_date TEXT NOT NULL,
     expected_attendees INTEGER NOT NULL,
+    public_rsvp_token TEXT NOT NULL DEFAULT '',
+    public_rsvp_max_guests INTEGER,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
+ALTER TABLE events ADD COLUMN IF NOT EXISTS public_rsvp_token TEXT NOT NULL DEFAULT '';
+ALTER TABLE events ADD COLUMN IF NOT EXISTS public_rsvp_max_guests INTEGER;
 CREATE INDEX IF NOT EXISTS idx_events_organizer ON events (organizer_id);
+CREATE INDEX IF NOT EXISTS idx_events_public_token ON events (public_rsvp_token);
 
 CREATE TABLE IF NOT EXISTS event_collaborators (
     collaboration_id TEXT PRIMARY KEY,

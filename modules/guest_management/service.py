@@ -298,6 +298,62 @@ class GuestManagementService:
         guest.updated_at = datetime.utcnow()
         return self.repository.save_guest(guest)
 
+    def register_public_guest(
+        self,
+        event_id: str,
+        name: str,
+        email: str = "",
+        phone: str = "",
+        dietary_notes: str = "",
+        attending_count: Any = 1,
+        declined_count: Any = 0,
+        maybe_count: Any = 0,
+        max_guests: Optional[int] = None,
+    ) -> Guest:
+        """Self-registration via an event's open public link (no login required)."""
+        if not event_id or not str(event_id).strip():
+            raise GuestValidationError(["מזהה אירוע חסר."])
+        parsed_max = validate_max_guests(max_guests)
+        validate_guest_data(
+            name=name,
+            email=email,
+            phone=phone,
+            rsvp_status="pending",
+            plus_ones=0,
+            dietary_notes=dietary_notes,
+        )
+        self._ensure_no_duplicate_contact(event_id.strip(), email, phone)
+        att, dec, may = validate_split_counts(
+            attending_count=attending_count,
+            declined_count=declined_count,
+            maybe_count=maybe_count,
+            max_guests=parsed_max,
+        )
+        if att + dec + may == 0:
+            raise GuestValidationError(["יש לציין לפחות משתתף אחד (מגיע, לא יודע או לא מגיע)."])
+        rsvp_status = derive_rsvp_status(att, dec, may)
+        plus_ones = max(att - 1, 0)
+        now = datetime.utcnow()
+        guest = Guest(
+            guest_id=str(uuid.uuid4()),
+            event_id=event_id.strip(),
+            created_by="public_registration",
+            name=str(name).strip(),
+            email=str(email or "").strip().lower(),
+            phone=str(phone or "").strip(),
+            rsvp_status=rsvp_status,
+            plus_ones=plus_ones,
+            dietary_notes=str(dietary_notes or "").strip(),
+            rsvp_token=secrets.token_urlsafe(12),
+            max_guests=parsed_max,
+            attending_count=att,
+            declined_count=dec,
+            maybe_count=may,
+            created_at=now,
+            updated_at=now,
+        )
+        return self.repository.save_guest(guest)
+
     @staticmethod
     def summary(guests: List[Guest]) -> Dict[str, Any]:
         total_attending_people = sum(g.attending_count for g in guests)

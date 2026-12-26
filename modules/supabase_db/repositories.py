@@ -145,6 +145,7 @@ class SupabaseEventRepository(EventRepository):
 
     @staticmethod
     def _to_event(row: Dict[str, Any]) -> Event:
+        raw_max = row.get("public_rsvp_max_guests")
         return Event(
             event_id=row["event_id"],
             organizer_id=row["organizer_id"],
@@ -152,6 +153,8 @@ class SupabaseEventRepository(EventRepository):
             event_type=row["event_type"],
             event_date=date.fromisoformat(str(row["event_date"])[:10]),
             expected_attendees=int(row["expected_attendees"]),
+            public_rsvp_token=str(row.get("public_rsvp_token") or ""),
+            public_rsvp_max_guests=int(raw_max) if raw_max is not None else None,
             created_at=_dt(row["created_at"]),
             updated_at=_dt(row["updated_at"]),
         )
@@ -166,6 +169,8 @@ class SupabaseEventRepository(EventRepository):
                 "event_type": event.event_type.strip(),
                 "event_date": event.event_date.isoformat(),
                 "expected_attendees": int(event.expected_attendees),
+                "public_rsvp_token": (event.public_rsvp_token or "").strip(),
+                "public_rsvp_max_guests": event.public_rsvp_max_guests,
                 "created_at": event.created_at.isoformat(),
                 "updated_at": event.updated_at.isoformat(),
             },
@@ -176,6 +181,13 @@ class SupabaseEventRepository(EventRepository):
 
     def get_by_id(self, event_id: str) -> Optional[Event]:
         rows = self.client.select("events", {"event_id": f"eq.{event_id}"}, limit=1)
+        return self._to_event(rows[0]) if rows else None
+
+    def get_by_public_rsvp_token(self, token: str) -> Optional[Event]:
+        clean = (token or "").strip()
+        if not clean:
+            return None
+        rows = self.client.select("events", {"public_rsvp_token": f"eq.{clean}"}, limit=1)
         return self._to_event(rows[0]) if rows else None
 
     def list_by_organizer(self, organizer_id: str) -> List[Event]:
