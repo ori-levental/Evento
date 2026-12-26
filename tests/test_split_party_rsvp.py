@@ -179,6 +179,61 @@ class TestSplitPartyRSVP(unittest.TestCase):
             self.assertEqual(loaded.declined_count, 0)
             self.assertEqual(loaded.unanswered_count, 1)
 
+    def test_open_public_registration_link_enforces_max_guests(self) -> None:
+        # Configure open registration link to allow registrant + 1 (max_guests = 2)
+        s_cfg, cfg_res = handle_api_request(
+            self.ctx,
+            "POST",
+            "/api/events/public-rsvp",
+            {"event_id": self.event_id, "public_rsvp_max_guests": 2},
+            auth_token=self.token,
+        )
+        self.assertEqual(s_cfg, HTTPStatus.OK)
+        pub_token = cfg_res["event"]["public_rsvp_token"]
+        self.assertTrue(bool(pub_token))
+        self.assertEqual(cfg_res["event"]["public_rsvp_max_guests"], 2)
+
+        # Public GET (no login) returns event info and quota
+        s_get, get_res = handle_api_request(
+            self.ctx,
+            "GET",
+            "/api/rsvp/open",
+            {},
+            query_params={"token": pub_token},
+        )
+        self.assertEqual(s_get, HTTPStatus.OK)
+        self.assertEqual(get_res["event"]["public_rsvp_max_guests"], 2)
+
+        # Exceeding max_guests=2 is rejected with 400
+        s_over, over_res = handle_api_request(
+            self.ctx,
+            "POST",
+            "/api/rsvp/open",
+            {"token": pub_token, "name": "אורח חורג", "attending_count": 3},
+        )
+        self.assertEqual(s_over, HTTPStatus.BAD_REQUEST)
+        self.assertFalse(over_res["ok"])
+
+        # Valid self-registration (registrant + 1 = 2 attending) succeeds with 201
+        s_ok, ok_res = handle_api_request(
+            self.ctx,
+            "POST",
+            "/api/rsvp/open",
+            {
+                "token": pub_token,
+                "name": "רוני ישראלי",
+                "phone": "054-7654321",
+                "attending_count": 2,
+                "maybe_count": 0,
+                "declined_count": 0,
+            },
+        )
+        self.assertEqual(s_ok, HTTPStatus.CREATED)
+        self.assertEqual(ok_res["guest"]["name"], "רוני ישראלי")
+        self.assertEqual(ok_res["guest"]["max_guests"], 2)
+        self.assertEqual(ok_res["guest"]["attending_count"], 2)
+        self.assertEqual(ok_res["guest"]["rsvp_status"], "attending")
+
 
 if __name__ == "__main__":
     unittest.main()
