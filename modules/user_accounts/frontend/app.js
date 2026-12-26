@@ -611,6 +611,84 @@ function toggleFloatingDockCollapsed() {
     renderFloatingDock(currentActiveViewId);
 }
 
+let _isHandlingHistoryNav = false;
+
+function _syncBrowserRoute(hashPath, { replace = false } = {}) {
+    if (_isHandlingHistoryNav) return;
+    if (window.location.search && (window.location.search.includes("rsvp=") || window.location.search.includes("join="))) {
+        return;
+    }
+    const targetHash = hashPath.startsWith("#") ? hashPath : `#${hashPath}`;
+    if (window.location.hash === targetHash) return;
+    try {
+        if (replace) {
+            history.replaceState(null, "", targetHash);
+        } else {
+            history.pushState(null, "", targetHash);
+        }
+    } catch (e) {
+        // Ignore history API restrictions
+    }
+}
+
+async function _applyRouteFromHash(rawHash = window.location.hash) {
+    if (!currentUser || !sessionToken) return false;
+    const cleaned = String(rawHash || "").replace(/^#\/?/, "").trim();
+    if (!cleaned || cleaned === "events") {
+        _isHandlingHistoryNav = true;
+        try {
+            showEventsDashboard();
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    if (cleaned === "profile") {
+        _isHandlingHistoryNav = true;
+        try {
+            showProfileView(currentUser);
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    if (cleaned === "event/new") {
+        _isHandlingHistoryNav = true;
+        try {
+            openCreateEventForm();
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    const evMatch = cleaned.match(/^event\/([^/]+)(?:\/([^/]+))?$/);
+    if (evMatch) {
+        const eventId = decodeURIComponent(evMatch[1]);
+        const tab = evMatch[2] || "vendors";
+        _isHandlingHistoryNav = true;
+        try {
+            if (currentActiveViewId === "event-overview-view" && currentOverviewEvent && currentOverviewEvent.event_id === eventId) {
+                switchEventTab(tab);
+            } else {
+                const ok = await openOverview(eventId, tab);
+                if (!ok) {
+                    showEventsDashboard();
+                    history.replaceState(null, "", "#/events");
+                }
+            }
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    return false;
+}
+
+window.addEventListener("popstate", () => {
+    if (!currentUser || !sessionToken) return;
+    _applyRouteFromHash(window.location.hash);
+});
+
 const loadedEventTabs = new Set();
 
 function _loadEventTabData(tabName) {
@@ -635,6 +713,9 @@ function switchEventTab(tabName) {
         if (el) el.classList.toggle("hidden", key !== validTab);
     });
     renderFloatingDock(currentActiveViewId);
+    if (currentOverviewEvent) {
+        _syncBrowserRoute(`#/event/${encodeURIComponent(currentOverviewEvent.event_id)}/${validTab}`);
+    }
     if (currentOverviewEvent && !loadedEventTabs.has(validTab)) {
         _loadEventTabData(validTab);
     }
@@ -995,6 +1076,13 @@ function showAuthView() {
     hideAlert();
     setNavbarVisible(false);
     showOnlyView("auth-view");
+    if (window.location.hash && !(window.location.search && (window.location.search.includes("rsvp=") || window.location.search.includes("join=")))) {
+        try {
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+        } catch (e) {
+            // Ignore history API restrictions
+        }
+    }
 }
 
 function showForgotView() {
@@ -1003,10 +1091,16 @@ function showForgotView() {
     showOnlyView("forgot-view");
 }
 
-function enterLoggedInWorkspace(user) {
+async function enterLoggedInWorkspace(user) {
     updateUserInfoInUI(user);
     setNavbarVisible(true);
     setActiveNavTab("events");
+    const existingHash = String(window.location.hash || "").replace(/^#\/?/, "").trim();
+    if (existingHash && existingHash !== "events") {
+        const handled = await _applyRouteFromHash(window.location.hash);
+        if (handled) return;
+    }
+    _syncBrowserRoute("#/events", { replace: true });
     showEventsDashboard();
 }
 
@@ -1017,6 +1111,7 @@ function showProfileView(user) {
     setNavbarVisible(true);
     setActiveNavTab("account");
     showOnlyView("profile-view");
+    _syncBrowserRoute("#/profile");
 }
 
 function backToProfile() {
@@ -1319,6 +1414,7 @@ function showEventsDashboard() {
     setNavbarVisible(true);
     setActiveNavTab("events");
     showOnlyView("events-dashboard-view");
+    _syncBrowserRoute("#/events");
     loadEvents();
 }
 
@@ -1328,6 +1424,7 @@ function openCreateEventForm() {
     document.getElementById("edit-event-id").value = "";
     document.getElementById("event-form").reset();
     showOnlyView("event-form-view");
+    _syncBrowserRoute("#/event/new");
 }
 
 function openEditFromOverview() {
@@ -1529,7 +1626,7 @@ async function openOverview(eventId, initialTab = "vendors") {
     );
     if (!data.ok) {
         showAlert(data.error, "error");
-        return;
+        return false;
     }
 
     currentOverviewEvent = data.event;
@@ -1574,6 +1671,7 @@ async function openOverview(eventId, initialTab = "vendors") {
     const taskFilter = document.getElementById("task-filter");
     if (taskFilter) taskFilter.value = "";
     switchEventTab(initialTab);
+    return true;
 }
 
 /* ==========================================================
