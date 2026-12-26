@@ -393,8 +393,6 @@
             <div class="section-header">
                 <div>
                     <h2>לוח האירועים שלי</h2>
-                    <p class="muted-text">צור אירוע חדש או נהל את האירועים של <strong
-                            id="events-organizer-label"></strong>.</p>
                 </div>
             </div>
 
@@ -506,7 +504,6 @@
                 <div class="section-header">
                     <div>
                         <h3>ספקי האירוע</h3>
-                        <p class="muted-text">ניהול ספקים, הצעות מחיר ומעקב תשלומים.</p>
                     </div>
                     <div class="vendor-toolbar">
                         <select id="vendor-filter" onchange="loadVendors()" aria-label="סינון לפי קטגוריה">
@@ -605,8 +602,6 @@
                 <div class="section-header">
                     <div>
                         <h3>מוזמנים ואישורי הגעה</h3>
-                        <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.
-                        </p>
                     </div>
                     <div class="vendor-toolbar">
                         <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון"
@@ -735,7 +730,6 @@
                 <div class="section-header">
                     <div>
                         <h3>משימות האירוע</h3>
-                        <p class="muted-text">מעקב משימות, עדיפויות ותאריכי יעד להשלמת התכנון.</p>
                     </div>
                     <div class="vendor-toolbar">
                         <select id="task-filter" onchange="loadTasks()" aria-label="סינון משימות לפי סטטוס">
@@ -807,8 +801,6 @@
                 <div class="section-header">
                     <div>
                         <h3>עוזר תכנון חכם</h3>
-                        <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע
-                            (מצב קריאה והמלצה בלבד).</p>
                     </div>
                     <button type="button" id="ai-clear-btn" class="btn btn-outline btn-sm"
                         onclick="handleClearAiHistory()">נקה שיחה</button>
@@ -878,7 +870,6 @@
                 <div class="section-header">
                     <div>
                         <h3>ארגון משותף</h3>
-                        <p class="muted-text">צרף מארגנים נוספים לאירוע זה ונהל את הרשאות הגישה שלהם.</p>
                     </div>
                     <button type="button" class="btn btn-outline btn-sm" onclick="refreshCollaborators()">רענן
                         רשימה</button>
@@ -935,7 +926,6 @@
 
             <!-- DIRECT NAME UPDATE (NO EMAIL CODE REQUIRED) -->
             <h3>עדכון שם פרטי ושם משפחה</h3>
-            <p class="muted-text">ניתן לעדכן את השם הפרטי ושם המשפחה באופן ישיר ללא צורך בקוד אישור.</p>
 
             <form id="name-update-form" onsubmit="handleUpdateName(event)">
                 <div class="form-row">
@@ -954,8 +944,7 @@
             <hr class="divider">
 
             <!--SENSITIVE ACTIONS (LEAD TO DEDICATED VERIFICATION SCREEN) -->
-            <h3>שינוי אימייל או סיסמה (מאובטח)</h3>
-            <p class="muted-text">שינוי אימייל או סיסמה מתבצע במסך ייעודי לאחר אימות קוד שנשלח למייל.</p>
+            <h3>שינוי אימייל או סיסמה</h3>
 
             <div class="form-row">
                 <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('email')">שינוי
@@ -970,7 +959,7 @@
             <div class="danger-zone">
                 <div>
                     <h4>מחיקת חשבון לצמיתות</h4>
-                    <p class="muted-text small">מחיקת החשבון מערכת Evento (דורש אימות קוד שנשלח למייל).</p>
+                    <p class="muted-text small">מחיקת החשבון לצמיתות (דורש אימות במייל).</p>
                 </div>
                 <button type="button" class="btn btn-danger btn-sm" onclick="openVerifyScreen('delete')">מחק
                     חשבון</button>
@@ -1062,7 +1051,7 @@
         </aside>
     </div>
 
-    <script src="/app.js?v=16"></script>
+    <script src="/app.js?v=17"></script>
 
     <!-- Floating bottom navigation dock (available across all logged-in screens, collapsible to the side) -->
     <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט מהיר"></div>

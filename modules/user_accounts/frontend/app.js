@@ -649,7 +649,7 @@ function showOnlyView(viewId) {
     });
     document.body.classList.toggle("auth-active", viewId === "auth-view");
     const dashBg = document.getElementById("dashboard-theme-backdrop");
-    if (dashBg) dashBg.classList.toggle("hidden", viewId !== "events-dashboard-view");
+    if (dashBg) dashBg.classList.toggle("hidden", viewId !== "events-dashboard-view" && viewId !== "profile-view");
     if (viewId !== "event-overview-view") {
         applyActiveEventTheme(null);
     }
