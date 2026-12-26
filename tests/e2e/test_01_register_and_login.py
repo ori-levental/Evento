@@ -11,7 +11,8 @@ def run() -> None:
         page = browser.new_page()
         email, _ = register_and_login_ui(page, prefix="tc01")
         assert page.locator("#top-navbar").is_visible()
-        assert email in page.locator("#events-organizer-label").inner_text()
+        assert page.locator("#events-dashboard-view").is_visible()
+        assert email in (page.locator("#profile-email").text_content() or "")
         browser.close()
 
 
