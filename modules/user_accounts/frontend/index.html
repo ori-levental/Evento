@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="/styles.css?v=16">
+    <link rel="stylesheet" href="/styles.css?v=17">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -409,6 +409,9 @@
 
         <!-- CREATE / EDIT EVENT FORM -->
         <section id="event-form-view" class="card hidden">
+            <div class="modal-close-sticky">
+                <button type="button" class="modal-close-x" onclick="cancelEventForm()" aria-label="סגור">✕</button>
+            </div>
             <h2 id="event-form-title">יצירת אירוע חדש</h2>
             <p class="muted-text">הזן את פרטי האירוע שלך כדי להתחיל בתכנון.</p>
 
@@ -480,6 +483,9 @@
 
             <!-- PER-EVENT DESIGN STUDIO (COLOR THEME + REAL PHOTO GALLERY + PRIVATE USER PHOTOS) -->
             <div id="event-theme-picker" class="event-theme-picker hidden">
+                <div class="modal-close-sticky">
+                    <button type="button" class="modal-close-x" onclick="toggleEventThemePicker(false)" aria-label="סגור">✕</button>
+                </div>
                 <div class="etp-header">
                     <div>
                         <strong>עיצוב האירוע</strong>
@@ -488,8 +494,6 @@
                     <div class="etp-actions">
                         <input type="file" id="event-theme-upload" accept="image/*" class="hidden" onchange="handleUploadEventTheme(event)">
                         <button type="button" class="btn btn-primary btn-sm" onclick="triggerEventThemeUpload()">+ הוסף תמונה אישית</button>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="resetEventThemeImage()">איפוס</button>
-                        <button type="button" class="btn btn-outline btn-sm" onclick="toggleEventThemePicker(false)">סגור</button>
                     </div>
                 </div>
                 <div class="etp-section-label">ערכת צבעים</div>

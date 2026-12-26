@@ -3475,8 +3475,53 @@ body.modal-open #dev-mailbox-panel {
     width: min(780px, calc(100vw - 28px));
 }
 
+#event-theme-picker .etp-header {
+    padding-inline-end: 42px;
+}
+
 #event-form-view.is-modal-overlay:not(.hidden) {
     width: min(640px, calc(100vw - 28px));
+}
+
+.modal-close-sticky {
+    position: sticky;
+    top: 0;
+    height: 0;
+    display: flex;
+    justify-content: flex-end;
+    overflow: visible;
+    z-index: 20;
+    pointer-events: none;
+}
+
+.modal-close-x {
+    pointer-events: auto;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1px solid rgba(18, 24, 43, 0.12);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--ink);
+    font-size: 0.92rem;
+    font-weight: 700;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    box-shadow: 0 6px 16px -8px rgba(18, 24, 43, 0.28);
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease;
+    margin-top: -6px;
+    margin-inline-end: -6px;
+}
+
+.modal-close-x:hover {
+    background: var(--ink);
+    color: #fff;
+    transform: scale(1.06);
+}
+
+#event-form-view:not(.is-modal-overlay) .modal-close-sticky {
+    display: none;
 }
 
 .confirm-modal {
