@@ -120,6 +120,40 @@ class EventManagementService:
 
         return self.repository.save_event(event)
 
+    def update_public_rsvp_settings(
+        self,
+        event_id: str,
+        organizer_id: str,
+        max_guests: Optional[object] = None,
+    ) -> Event:
+        """
+        Configures the open public registration link for an event (max guests per registrant).
+        Ensures the event has a valid public_rsvp_token.
+        """
+        event = self.get_event(event_id=event_id, organizer_id=organizer_id)
+        if max_guests in (None, ""):
+            parsed_max: Optional[int] = None
+        else:
+            try:
+                parsed_max = int(max_guests)  # type: ignore[arg-type]
+            except (ValueError, TypeError):
+                raise EventValidationError(["מקסימום הנפשות לנרשם חייב להיות מספר שלם חיובי או ריק (ללא הגבלה)."])
+            if parsed_max < 1:
+                raise EventValidationError(["מקסימום הנפשות לנרשם חייב להיות לפחות 1 (או ריק ללא הגבלה)."])
+
+        if not event.public_rsvp_token:
+            event.public_rsvp_token = uuid.uuid4().hex[:16]
+        event.public_rsvp_max_guests = parsed_max
+        event.updated_at = datetime.utcnow()
+        return self.repository.save_event(event)
+
+    def get_by_public_rsvp_token(self, token: str) -> Event:
+        """Public lookup by shareable registration token (no auth required)."""
+        event = self.repository.get_by_public_rsvp_token(token)
+        if event is None:
+            raise EventNotFoundError("קישור ההרשמה אינו תקף או שהאירוע לא נמצא.")
+        return event
+
     def delete_event(self, event_id: str, organizer_id: str) -> bool:
         """
         Deletes an event after verifying ownership, without affecting any other events.

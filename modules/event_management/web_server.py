@@ -35,6 +35,8 @@ def serialize_event(event: Event) -> Dict[str, Any]:
         "event_type": event.event_type,
         "event_date": event.event_date.isoformat(),
         "expected_attendees": event.expected_attendees,
+        "public_rsvp_token": event.public_rsvp_token,
+        "public_rsvp_max_guests": event.public_rsvp_max_guests,
         "created_at": event.created_at.isoformat(),
         "updated_at": event.updated_at.isoformat(),
     }
@@ -72,6 +74,12 @@ def handle_api_request(
             event_id = query_params.get("event_id", "")
             organizer_id = query_params.get("organizer_id", "")
             event = ctx.service.get_event(event_id=event_id, organizer_id=organizer_id)
+            if not event.public_rsvp_token:
+                event = ctx.service.update_public_rsvp_settings(
+                    event_id=event.event_id,
+                    organizer_id=event.organizer_id,
+                    max_guests=event.public_rsvp_max_guests,
+                )
             return HTTPStatus.OK, {
                 "ok": True,
                 "event": serialize_event(event),
@@ -117,6 +125,18 @@ def handle_api_request(
             return HTTPStatus.OK, {
                 "ok": True,
                 "message": "פרטי האירוע עודכנו בהצלחה!",
+                "event": serialize_event(event),
+            }
+
+        if method == "POST" and path == "/api/events/public-rsvp":
+            event = ctx.service.update_public_rsvp_settings(
+                event_id=body.get("event_id", ""),
+                organizer_id=body.get("organizer_id", ""),
+                max_guests=body.get("public_rsvp_max_guests"),
+            )
+            return HTTPStatus.OK, {
+                "ok": True,
+                "message": "הגדרות קישור ההרשמה הכללי עודכנו בהצלחה!",
                 "event": serialize_event(event),
             }
 
