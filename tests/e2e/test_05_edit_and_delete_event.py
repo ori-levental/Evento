@@ -15,6 +15,8 @@ def run() -> None:
 
         card_b = page.locator(".event-card", has_text="אירוע ב למחיקה")
         card_b.locator("button:has-text('מחק')").click()
+        page.wait_for_selector("#confirm-modal:not(.hidden)", timeout=10000)
+        page.click("#confirm-modal-ok")
         page.wait_for_selector("#alert-box.success", timeout=10000)
         grid_text = page.locator("#events-grid").inner_text()
         assert "אירוע א נשאר" in grid_text
