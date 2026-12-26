@@ -2507,6 +2507,35 @@ body:not(.auth-active) #top-navbar.top-navbar.card {
     display: grid;
     place-items: center;
     flex-shrink: 0;
+    overflow: hidden;
+}
+
+.user-avatar-circle.has-photo {
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+}
+
+.profile-avatar-row {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    flex-wrap: wrap;
+}
+
+.profile-avatar-lg {
+    width: 72px;
+    height: 72px;
+    font-size: 1.7rem;
+    box-shadow: 0 10px 24px -10px rgba(11, 44, 153, 0.38);
+}
+
+.profile-photo-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 10px;
+    flex-wrap: wrap;
 }
 
 .top-brand {
@@ -2517,6 +2546,9 @@ body:not(.auth-active) #top-navbar.top-navbar.card {
     font-size: 1.5rem;
     letter-spacing: 0.1em;
     color: var(--ink);
+    background: transparent !important;
+    backdrop-filter: none !important;
+    box-shadow: none !important;
     cursor: pointer;
     user-select: none;
     padding: 0 6px;
@@ -3392,4 +3424,88 @@ body:not(.auth-active) #top-navbar.top-navbar.card.is-home-bare {
     border: none;
     box-shadow: none;
     padding: 4px 2px;
+}
+
+
+/* ==========================================================
+   BLURRED MODAL OVERLAYS (ONLY UNDERLYING PAGE CONTENT BLURS;
+   MODAL, TOP NAVBAR, AND PAGE BACKGROUND STAY CRISP & CLICKABLE)
+   ========================================================== */
+body.modal-open {
+    overflow: hidden;
+}
+
+.app-modal-backdrop {
+    display: none !important;
+}
+
+body.modal-open #event-overview-view {
+    animation: none !important;
+    transform: none !important;
+}
+
+body.modal-open #event-overview-view > :not(#event-theme-picker),
+body.modal-open #events-dashboard-view,
+body.modal-open #profile-view,
+body.modal-open #dev-mailbox-panel {
+    filter: blur(6px);
+    opacity: 0.72;
+    pointer-events: none;
+    user-select: none;
+    transition: filter 0.22s ease, opacity 0.22s ease;
+}
+
+#event-theme-picker:not(.hidden),
+#event-form-view.is-modal-overlay:not(.hidden) {
+    position: fixed !important;
+    inset: 0 !important;
+    margin: auto !important;
+    transform: none !important;
+    animation: none !important;
+    z-index: 1200;
+    height: fit-content;
+    max-height: calc(100vh - 96px);
+    overflow-y: auto;
+    box-shadow: 0 32px 72px -20px rgba(18, 24, 43, 0.45);
+}
+
+#event-theme-picker:not(.hidden) {
+    width: min(780px, calc(100vw - 28px));
+}
+
+#event-form-view.is-modal-overlay:not(.hidden) {
+    width: min(640px, calc(100vw - 28px));
+}
+
+.confirm-modal {
+    position: fixed;
+    inset: 0;
+    margin: auto;
+    height: fit-content;
+    z-index: 1300;
+    width: min(440px, calc(100vw - 32px));
+    background: var(--paper);
+    border-radius: 26px;
+    padding: 28px 26px 24px;
+    box-shadow: 0 32px 72px -18px rgba(18, 24, 43, 0.48);
+    text-align: center;
+}
+
+.confirm-modal h3 {
+    margin: 0 0 10px;
+    font-family: 'Rubik', 'Assistant', sans-serif;
+    font-size: 1.25rem;
+    color: var(--ink);
+}
+
+.confirm-modal p {
+    margin: 0 0 22px;
+    font-size: 0.96rem;
+}
+
+.confirm-modal-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
 }
