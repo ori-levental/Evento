@@ -43,7 +43,7 @@ let topSubbarObserver = null;
 const EVENT_COLOR_PALETTES = {
     champagne: {
         id: "champagne",
-        label: "שמפניה וזהב",
+        label: "חום זהוב",
         primary: "#8c6239",
         deep: "#6b4724",
         soft: "#f7efe4",
@@ -52,7 +52,7 @@ const EVENT_COLOR_PALETTES = {
     },
     terracotta: {
         id: "terracotta",
-        label: "טרקוטה חמה",
+        label: "כתום חמרה",
         primary: "#c9562e",
         deep: "#9c3b1a",
         soft: "#fdf0eb",
@@ -61,7 +61,7 @@ const EVENT_COLOR_PALETTES = {
     },
     cobalt: {
         id: "cobalt",
-        label: "קובלט לילי",
+        label: "כחול רויאל",
         primary: "#0b2c99",
         deep: "#071952",
         soft: "#e9eeff",
@@ -70,7 +70,7 @@ const EVENT_COLOR_PALETTES = {
     },
     sage: {
         id: "sage",
-        label: "ירוק מרווה",
+        label: "ירוק זית",
         primary: "#2e7d62",
         deep: "#1e5945",
         soft: "#eaf5f0",
@@ -79,7 +79,7 @@ const EVENT_COLOR_PALETTES = {
     },
     plum: {
         id: "plum",
-        label: "סגול אלגנטי",
+        label: "שזיף",
         primary: "#433878",
         deep: "#2c2452",
         soft: "#f1eef9",
@@ -88,7 +88,7 @@ const EVENT_COLOR_PALETTES = {
     },
     rose: {
         id: "rose",
-        label: "ורוד עתיק",
+        label: "בורדו רך",
         primary: "#9d4b63",
         deep: "#763347",
         soft: "#fcf0f4",
@@ -97,7 +97,7 @@ const EVENT_COLOR_PALETTES = {
     },
     ocean: {
         id: "ocean",
-        label: "כחול ים",
+        label: "טורקיז כהה",
         primary: "#1d5d82",
         deep: "#13415c",
         soft: "#ebf5fa",
@@ -106,7 +106,7 @@ const EVENT_COLOR_PALETTES = {
     },
     charcoal: {
         id: "charcoal",
-        label: "פחם יוקרתי",
+        label: "אפור גרפיט",
         primary: "#2c3444",
         deep: "#1a202c",
         soft: "#eef0f4",
@@ -126,13 +126,54 @@ const EVENT_TYPE_DEFAULT_COLOR = {
 const THEME_GALLERY_ITEMS = [
     { url: "/assets/themes/wedding.jpg", category: "Wedding", label: "שולחן חתונה בגן" },
     { url: "/assets/themes/wedding_02.jpg", category: "Wedding", label: "שביל חופה ופרחים" },
+    { url: "/assets/themes/wedding_03.jpg", category: "Wedding", label: "כוסות שמפניה ונרות" },
+    { url: "/assets/themes/wedding_04.jpg", category: "Wedding", label: "סחלבים לבנים" },
+    { url: "/assets/themes/wedding_05.jpg", category: "Wedding", label: "סחלבים באווירת ערב" },
+    { url: "/assets/themes/wedding_06.jpg", category: "Wedding", label: "שולחן ארוחה חגיגי" },
+    { url: "/assets/themes/wedding_07.jpg", category: "Wedding", label: "טבע ופרחים לבנים" },
+    { url: "/assets/themes/wedding_08.jpg", category: "Wedding", label: "פריחת סחלב" },
+    { url: "/assets/themes/wedding_09.jpg", category: "Wedding", label: "פרחים לבנים בגן" },
+    { url: "/assets/themes/wedding_10.jpg", category: "Wedding", label: "סידור סחלבים" },
     { url: "/assets/themes/birthday.jpg", category: "Birthday", label: "עוגת יום הולדת ונרות" },
     { url: "/assets/themes/birthday_02.jpg", category: "Birthday", label: "שולחן חגיגי ובלונים" },
+    { url: "/assets/themes/birthday_03.jpg", category: "Birthday", label: "עוגת שוקולד חגיגית" },
+    { url: "/assets/themes/birthday_04.jpg", category: "Birthday", label: "עוגה עם נרות דולקים" },
+    { url: "/assets/themes/birthday_05.jpg", category: "Birthday", label: "עוגת קרם לבנה" },
+    { url: "/assets/themes/birthday_06.jpg", category: "Birthday", label: "קינוח ומקרונים" },
+    { url: "/assets/themes/birthday_07.jpg", category: "Birthday", label: "מארזי מקרונים צבעוניים" },
+    { url: "/assets/themes/birthday_08.jpg", category: "Birthday", label: "מקרון פיסטוק" },
+    { url: "/assets/themes/birthday_09.jpg", category: "Birthday", label: "מקרון קלאסי" },
+    { url: "/assets/themes/birthday_10.jpg", category: "Birthday", label: "שורת מקרונים חגיגית" },
     { url: "/assets/themes/party_02.jpg", category: "Party", label: "חצר ערב ואורות אדיסון" },
+    { url: "/assets/themes/party.jpg", category: "Party", label: "זיקוקי חוף בערב" },
+    { url: "/assets/themes/party_03.jpg", category: "Party", label: "מופע זיקוקים" },
+    { url: "/assets/themes/party_04.jpg", category: "Party", label: "אורות לילה וחגיגה" },
+    { url: "/assets/themes/party_05.jpg", category: "Party", label: "זיקוקים אדומים בשמיים" },
+    { url: "/assets/themes/party_06.jpg", category: "Party", label: "זיקוקים צבעוניים" },
+    { url: "/assets/themes/party_07.jpg", category: "Party", label: "פסטיבל אורות מעל העיר" },
+    { url: "/assets/themes/party_08.jpg", category: "Party", label: "זיקוקים זהובים" },
+    { url: "/assets/themes/party_09.jpg", category: "Party", label: "זיקוקים סגולים" },
+    { url: "/assets/themes/party_10.jpg", category: "Party", label: "זיקוקים מעל המים" },
     { url: "/assets/themes/family.jpg", category: "Family Gathering", label: "בראנץ׳ משפחתי בגינה" },
     { url: "/assets/themes/family_02.jpg", category: "Family Gathering", label: "שולחן פרגולה וחגיגה" },
+    { url: "/assets/themes/family_03.jpg", category: "Family Gathering", label: "הכנת ארוחה ביתית" },
+    { url: "/assets/themes/family_04.jpg", category: "Family Gathering", label: "מטבח חוץ משפחתי" },
+    { url: "/assets/themes/family_05.jpg", category: "Family Gathering", label: "אגוזים על שולחן עץ" },
+    { url: "/assets/themes/family_06.jpg", category: "Family Gathering", label: "שולחן מטבח כפרי" },
+    { url: "/assets/themes/family_07.jpg", category: "Family Gathering", label: "פינת ישיבה בחצר" },
+    { url: "/assets/themes/family_08.jpg", category: "Family Gathering", label: "שולחנות בגינה מול האגם" },
+    { url: "/assets/themes/family_09.jpg", category: "Family Gathering", label: "ישיבה משפחתית על הדשא" },
+    { url: "/assets/themes/family_10.jpg", category: "Family Gathering", label: "שולחן גן פורח" },
     { url: "/assets/themes/other.jpg", category: "Other", label: "חצר אבן וילונות פשתן" },
     { url: "/assets/themes/other_02.jpg", category: "Other", label: "לאונג׳ עץ ונרות" },
+    { url: "/assets/themes/other_03.jpg", category: "Other", label: "חממה בוטנית וגן" },
+    { url: "/assets/themes/other_04.jpg", category: "Other", label: "מבנה זכוכית בגן" },
+    { url: "/assets/themes/other_05.jpg", category: "Other", label: "גן פרחים מקורה" },
+    { url: "/assets/themes/other_06.jpg", category: "Other", label: "קונסרבטוריון ירוק" },
+    { url: "/assets/themes/other_07.jpg", category: "Other", label: "כניסה לאולם בוטני" },
+    { url: "/assets/themes/other_08.jpg", category: "Other", label: "בריכת נוי וחממה" },
+    { url: "/assets/themes/other_09.jpg", category: "Other", label: "אדריכלות זכוכית וצלליות" },
+    { url: "/assets/themes/other_10.jpg", category: "Other", label: "ביתן דקלים בשקיעה" },
 ];
 
 const THEME_GALLERY_TABS = [
@@ -232,6 +273,64 @@ function applyActiveEventTheme(eventObj) {
     root.setProperty("--event-accent-soft", theme.palette.soft);
     const themeBtn = document.getElementById("overview-theme-btn");
     if (themeBtn) themeBtn.classList.toggle("hidden", isReadOnlyViewer());
+    _syncModalBackdrop();
+}
+
+let _confirmModalResolver = null;
+
+function _syncModalBackdrop() {
+    const backdrop = document.getElementById("app-modal-backdrop");
+    const themeOpen = Boolean(document.getElementById("event-theme-picker") && !document.getElementById("event-theme-picker").classList.contains("hidden"));
+    const editModalOpen = Boolean(document.getElementById("event-form-view") && document.getElementById("event-form-view").classList.contains("is-modal-overlay") && !document.getElementById("event-form-view").classList.contains("hidden"));
+    const confirmOpen = Boolean(document.getElementById("confirm-modal") && !document.getElementById("confirm-modal").classList.contains("hidden"));
+    const anyOpen = themeOpen || editModalOpen || confirmOpen;
+    if (backdrop) backdrop.classList.toggle("hidden", !anyOpen);
+    document.body.classList.toggle("modal-open", anyOpen);
+}
+
+function openConfirmModal({ title = "אישור פעולה", message = "", confirmText = "אישור", isDanger = false }) {
+    const modal = document.getElementById("confirm-modal");
+    const titleEl = document.getElementById("confirm-modal-title");
+    const msgEl = document.getElementById("confirm-modal-message");
+    const okBtn = document.getElementById("confirm-modal-ok");
+    if (!modal || !okBtn) return Promise.resolve(window.confirm(message));
+    if (titleEl) titleEl.textContent = title;
+    if (msgEl) msgEl.textContent = message;
+    okBtn.textContent = confirmText;
+    okBtn.className = isDanger ? "btn btn-danger" : "btn btn-primary";
+    modal.classList.remove("hidden");
+    _syncModalBackdrop();
+    okBtn.focus();
+    return new Promise((resolve) => {
+        _confirmModalResolver = resolve;
+    });
+}
+
+function closeConfirmModal(result) {
+    const modal = document.getElementById("confirm-modal");
+    if (modal) modal.classList.add("hidden");
+    const resolver = _confirmModalResolver;
+    _confirmModalResolver = null;
+    _syncModalBackdrop();
+    if (resolver) resolver(Boolean(result));
+}
+
+function closeEventFormModal() {
+    const formView = document.getElementById("event-form-view");
+    if (formView) {
+        formView.classList.remove("is-modal-overlay");
+        formView.classList.add("hidden");
+    }
+    _syncModalBackdrop();
+}
+
+function cancelEventForm() {
+    const formView = document.getElementById("event-form-view");
+    if (formView && formView.classList.contains("is-modal-overlay")) {
+        closeEventFormModal();
+        return;
+    }
+    showEventsDashboard();
 }
 
 function toggleEventThemePicker(forceState = null) {
@@ -243,6 +342,7 @@ function toggleEventThemePicker(forceState = null) {
         currentThemeGalleryTab = "all";
         renderEventThemePicker();
     }
+    _syncModalBackdrop();
 }
 
 function setThemeGalleryTab(tabId) {
@@ -519,6 +619,9 @@ function toggleFloatingDockCollapsed() {
 }
 
 function switchEventTab(tabName) {
+    const picker = document.getElementById("event-theme-picker");
+    if (picker) picker.classList.add("hidden");
+    closeEventFormModal();
     const validTab = EVENT_TAB_SECTIONS[tabName] ? tabName : "vendors";
     currentEventTab = validTab;
     Object.entries(EVENT_TAB_SECTIONS).forEach(([key, sectionId]) => {
@@ -586,17 +689,115 @@ function setActiveNavTab(moduleName) {
     if (btnAccount) btnAccount.classList.toggle("active", moduleName === "account");
 }
 
+function _profilePhotoStorageKey() {
+    return `evento_profile_photo_${_currentUserThemeScope()}`;
+}
+
+function _getProfilePhoto() {
+    try {
+        return localStorage.getItem(_profilePhotoStorageKey()) || "";
+    } catch (e) {
+        return "";
+    }
+}
+
+function _saveProfilePhoto(dataUrl) {
+    try {
+        localStorage.setItem(_profilePhotoStorageKey(), dataUrl);
+        return true;
+    } catch (e) {
+        showAlert("לא ניתן לשמור את תמונת הפרופיל מקומית (שטח האחסון בדפדפן מלא).", "error");
+        return false;
+    }
+}
+
+function _removeProfilePhoto() {
+    try {
+        localStorage.removeItem(_profilePhotoStorageKey());
+    } catch (e) {
+        // Ignore storage access errors
+    }
+}
+
+function _applyAvatarVisual(el, initial, photo) {
+    if (!el) return;
+    if (photo) {
+        el.style.backgroundImage = `url("${photo}")`;
+        el.classList.add("has-photo");
+        el.textContent = "";
+    } else {
+        el.style.backgroundImage = "";
+        el.classList.remove("has-photo");
+        el.textContent = initial;
+    }
+}
+
+function _renderUserAvatars(user) {
+    const u = user || currentUser;
+    const ch = ((u && (u.first_name || u.email)) || "E").trim().charAt(0).toUpperCase() || "E";
+    const photo = _getProfilePhoto();
+    _applyAvatarVisual(document.getElementById("nav-user-avatar"), ch, photo);
+    _applyAvatarVisual(document.getElementById("profile-avatar-preview"), ch, photo);
+
+    const uploadBtn = document.getElementById("profile-photo-upload-btn");
+    const removeBtn = document.getElementById("profile-photo-remove-btn");
+    if (uploadBtn) {
+        uploadBtn.textContent = photo ? "החלף תמונה" : "העלה תמונת פרופיל";
+    }
+    if (removeBtn) {
+        removeBtn.classList.toggle("hidden", !photo);
+    }
+}
+
+function handleProfilePhotoUpload(event) {
+    const input = event && event.target;
+    const file = input && input.files && input.files[0];
+    if (!file) return;
+    if (!file.type || !file.type.startsWith("image/")) {
+        showAlert("יש לבחור קובץ תמונה תקין.", "error");
+        input.value = "";
+        return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+            const size = 256;
+            const canvas = document.createElement("canvas");
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext("2d");
+            const side = Math.min(img.width, img.height);
+            const sx = (img.width - side) / 2;
+            const sy = (img.height - side) / 2;
+            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+            if (_saveProfilePhoto(dataUrl)) {
+                _renderUserAvatars(currentUser);
+                showAlert("תמונת הפרופיל עודכנה (נשמרה מקומית בלבד).", "success");
+            }
+        };
+        img.onerror = () => showAlert("לא ניתן היה לקרוא את קובץ התמונה.", "error");
+        img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+    input.value = "";
+}
+
+function handleRemoveProfilePhoto() {
+    _removeProfilePhoto();
+    _renderUserAvatars(currentUser);
+    showAlert("תמונת הפרופיל הוסרה.", "success");
+}
+
 function updateUserInfoInUI(user) {
     currentUser = user;
     const navNameEl = document.getElementById("nav-user-name");
     if (navNameEl) {
         navNameEl.textContent = `${user.first_name} ${user.last_name}`;
     }
-    const avatarEl = document.getElementById("nav-user-avatar");
-    if (avatarEl) {
-        const ch = (user.first_name || user.email || "E").trim().charAt(0).toUpperCase();
-        avatarEl.textContent = ch || "E";
-    }
+    _renderUserAvatars(user);
     const orgLabelEl = document.getElementById("events-organizer-label");
     if (orgLabelEl) {
         orgLabelEl.textContent = user.email;
@@ -1007,7 +1208,12 @@ function openEditFromOverview() {
     document.getElementById("event-type").value = currentOverviewEvent.event_type;
     document.getElementById("event-date").value = currentOverviewEvent.event_date;
     document.getElementById("event-attendees").value = currentOverviewEvent.expected_attendees;
-    showOnlyView("event-form-view");
+    const formView = document.getElementById("event-form-view");
+    if (formView) {
+        formView.classList.add("is-modal-overlay");
+        formView.classList.remove("hidden");
+    }
+    _syncModalBackdrop();
 }
 
 async function loadEvents() {
@@ -2360,6 +2566,13 @@ async function handleSaveEvent(event) {
 
     let endpoint = "/api/events/create";
     if (editId) {
+        const confirmed = await openConfirmModal({
+            title: "אישור עדכון אירוע",
+            message: "אתה בטוח שאתה רוצה לעדכן את פרטי האירוע?",
+            confirmText: "כן, עדכן",
+            isDanger: false,
+        });
+        if (!confirmed) return;
         endpoint = "/api/events/update";
         payload.event_id = editId;
     }
@@ -2370,12 +2583,30 @@ async function handleSaveEvent(event) {
         return;
     }
 
+    const wasModal = Boolean(document.getElementById("event-form-view")?.classList.contains("is-modal-overlay"));
+    if (wasModal) {
+        closeEventFormModal();
+        showAlert(data.message, "success");
+        await openOverview(editId, currentEventTab);
+        return;
+    }
     showAlert(data.message, "success");
     showEventsDashboard();
 }
 
 async function deleteEventById(eventId) {
     hideAlert();
+    const ev = cachedOrganizerEvents.find((x) => x.event_id === eventId)
+        || (currentOverviewEvent && currentOverviewEvent.event_id === eventId ? currentOverviewEvent : null);
+    const evLabel = ev && ev.name ? ` "${ev.name}"` : "";
+    const confirmed = await openConfirmModal({
+        title: "אישור מחיקת אירוע",
+        message: `אתה בטוח שאתה רוצה למחוק את האירוע${evLabel}?`,
+        confirmText: "כן, מחק",
+        isDanger: true,
+    });
+    if (!confirmed) return;
+
     const { data } = await apiRequest("/api/events/delete", "POST", {
         event_id: eventId,
         organizer_id: getActiveOrganizerEmail(),
@@ -2802,6 +3033,21 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        const confirmModal = document.getElementById("confirm-modal");
+        if (confirmModal && !confirmModal.classList.contains("hidden")) {
+            closeConfirmModal(false);
+            return;
+        }
+        const themePicker = document.getElementById("event-theme-picker");
+        if (themePicker && !themePicker.classList.contains("hidden")) {
+            toggleEventThemePicker(false);
+            return;
+        }
+        const formView = document.getElementById("event-form-view");
+        if (formView && formView.classList.contains("is-modal-overlay") && !formView.classList.contains("hidden")) {
+            closeEventFormModal();
+            return;
+        }
         const panel = document.getElementById("dev-mailbox-panel");
         if (panel) panel.classList.remove("drawer-open");
     }
