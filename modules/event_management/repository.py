@@ -23,6 +23,15 @@ class EventRepository:
     def get_by_id(self, event_id: str) -> Optional[Event]:
         return self._events_by_id.get(event_id)
 
+    def get_by_public_rsvp_token(self, token: str) -> Optional[Event]:
+        clean = (token or "").strip()
+        if not clean:
+            return None
+        for ev in self._events_by_id.values():
+            if ev.public_rsvp_token == clean:
+                return ev
+        return None
+
     def list_by_organizer(self, organizer_id: str) -> List[Event]:
         clean_org_id = organizer_id.strip()
         events = [
@@ -50,6 +59,11 @@ class EventRepository:
 class SQLiteEventRepository(EventRepository):
     """SQLite-backed repository for persistent storage of Event entities."""
 
+    COLUMNS = (
+        "event_id, organizer_id, name, event_type, event_date, expected_attendees, "
+        "public_rsvp_token, public_rsvp_max_guests, created_at, updated_at"
+    )
+
     def __init__(self, db_path: str = ":memory:") -> None:
         super().__init__()
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
@@ -66,20 +80,28 @@ class SQLiteEventRepository(EventRepository):
                     event_type TEXT NOT NULL,
                     event_date TEXT NOT NULL,
                     expected_attendees INTEGER NOT NULL,
+                    public_rsvp_token TEXT NOT NULL DEFAULT '',
+                    public_rsvp_max_guests INTEGER,
                     created_at TEXT NOT NULL,
                     updated_at TEXT NOT NULL
                 )
                 """
             )
+            existing_cols = {row[1] for row in self.conn.execute("PRAGMA table_info(events)").fetchall()}
+            if "public_rsvp_token" not in existing_cols:
+                self.conn.execute("ALTER TABLE events ADD COLUMN public_rsvp_token TEXT NOT NULL DEFAULT ''")
+            if "public_rsvp_max_guests" not in existing_cols:
+                self.conn.execute("ALTER TABLE events ADD COLUMN public_rsvp_max_guests INTEGER")
+            self.conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_events_public_token ON events (public_rsvp_token)"
+            )
 
     def save_event(self, event: Event) -> Event:
         with self.conn:
             self.conn.execute(
-                """
-                INSERT OR REPLACE INTO events (
-                    event_id, organizer_id, name, event_type,
-                    event_date, expected_attendees, created_at, updated_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                f"""
+                INSERT OR REPLACE INTO events ({self.COLUMNS})
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     event.event_id,
@@ -88,6 +110,8 @@ class SQLiteEventRepository(EventRepository):
                     event.event_type.strip(),
                     event.event_date.isoformat(),
                     event.expected_attendees,
+                    (event.public_rsvp_token or "").strip(),
+                    event.public_rsvp_max_guests,
                     event.created_at.isoformat(),
                     event.updated_at.isoformat(),
                 ),
@@ -102,20 +126,32 @@ class SQLiteEventRepository(EventRepository):
             event_type=row[3],
             event_date=date.fromisoformat(row[4]),
             expected_attendees=int(row[5]),
-            created_at=datetime.fromisoformat(row[6]),
-            updated_at=datetime.fromisoformat(row[7]),
+            public_rsvp_token=row[6] or "",
+            public_rsvp_max_guests=int(row[7]) if row[7] is not None else None,
+            created_at=datetime.fromisoformat(row[8]),
+            updated_at=datetime.fromisoformat(row[9]),
         )
 
     def get_by_id(self, event_id: str) -> Optional[Event]:
         cur = self.conn.execute(
-            "SELECT * FROM events WHERE event_id = ?", (event_id,)
+            f"SELECT {self.COLUMNS} FROM events WHERE event_id = ?", (event_id,)
+        )
+        row = cur.fetchone()
+        return self._row_to_event(row) if row else None
+
+    def get_by_public_rsvp_token(self, token: str) -> Optional[Event]:
+        clean = (token or "").strip()
+        if not clean:
+            return None
+        cur = self.conn.execute(
+            f"SELECT {self.COLUMNS} FROM events WHERE public_rsvp_token = ?", (clean,)
         )
         row = cur.fetchone()
         return self._row_to_event(row) if row else None
 
     def list_by_organizer(self, organizer_id: str) -> List[Event]:
         cur = self.conn.execute(
-            "SELECT * FROM events WHERE organizer_id = ? ORDER BY event_date ASC, created_at ASC",
+            f"SELECT {self.COLUMNS} FROM events WHERE organizer_id = ? ORDER BY event_date ASC, created_at ASC",
             (organizer_id.strip(),),
         )
         return [self._row_to_event(row) for row in cur.fetchall()]
