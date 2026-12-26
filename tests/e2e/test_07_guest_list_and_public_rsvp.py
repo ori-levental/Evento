@@ -52,7 +52,7 @@ def run() -> None:
         page.click("#events-grid .event-card.ev-card")
         page.wait_for_selector("#top-subbar button[data-event-tab='guests']", timeout=10000)
         page.click("#top-subbar button[data-event-tab='guests']")
-        page.wait_for_selector("#gs-headcount", timeout=10000)
+        page.wait_for_function("() => document.getElementById('gs-headcount').innerText.trim() === '3'", timeout=10000)
         assert page.locator("#gs-headcount").inner_text().strip() == "3"
         browser.close()
 
