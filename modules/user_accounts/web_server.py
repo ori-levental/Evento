@@ -912,6 +912,20 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 self._serve_static("styles.css", "text/css; charset=utf-8")
             elif path == "/app.js":
                 self._serve_static("app.js", "application/javascript; charset=utf-8")
+            elif path.startswith("/assets/themes/") and ".." not in path:
+                rel_asset = path.lstrip("/")
+                ext = os.path.splitext(rel_asset)[1].lower()
+                mime_map = {
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp",
+                    ".svg": "image/svg+xml",
+                }
+                if ext in mime_map:
+                    self._serve_static(rel_asset, mime_map[ext])
+                else:
+                    self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
             else:
                 self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 
