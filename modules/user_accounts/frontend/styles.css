@@ -690,6 +690,36 @@ body:not(.auth-active) .brand-header {
     margin-top: 3px;
 }
 
+.vendor-row.vendor-expandable {
+    cursor: pointer;
+}
+
+.vendor-details-panel {
+    display: none;
+    flex-basis: 100%;
+    margin-top: 4px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(18, 24, 43, 0.08);
+    flex-direction: column;
+    gap: 6px;
+}
+
+.vendor-row.is-expanded .vendor-details-panel {
+    display: flex;
+}
+
+.vendor-detail-line {
+    font-size: 0.9rem;
+    color: var(--ink);
+    line-height: 1.45;
+}
+
+.vendor-detail-label {
+    font-weight: 700;
+    color: var(--muted);
+    margin-inline-end: 4px;
+}
+
 .vendor-money {
     display: flex;
     align-items: center;
