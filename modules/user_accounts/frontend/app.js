@@ -386,7 +386,7 @@ function renderEventThemePicker() {
         grid.innerHTML = myPhotos.map((item) => {
             const isCurrent = active.image === item.url;
             return `<div class="etp-thumb-wrap">
-                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" style="background-image:url('${item.url}')" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"></button>
+                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt=""></button>
                 <button type="button" class="etp-thumb-del" onclick="deleteUserPrivatePhoto('${item.id}')" aria-label="הסר תמונה">✕</button>
             </div>`;
         }).join("");
@@ -401,11 +401,12 @@ function renderEventThemePicker() {
         const isCurrent = active.image === item.url;
         if (item.isUser) {
             return `<div class="etp-thumb-wrap">
-                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" style="background-image:url('${item.url}')" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"></button>
+                <button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeById('${item.id}')" aria-label="תמונה אישית"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt=""></button>
                 <button type="button" class="etp-thumb-del" onclick="deleteUserPrivatePhoto('${item.id}')" aria-label="הסר תמונה">✕</button>
             </div>`;
         }
-        return `<button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" style="background-image:url('${item.url}')" onclick="selectEventThemeImage('${item.url}')" aria-label="${escapeHtml(item.label || `רקע ${idx + 1}`)}"></button>`;
+        const safeLabel = escapeHtml(item.label || `רקע ${idx + 1}`);
+        return `<button type="button" class="etp-thumb ${isCurrent ? "is-active" : ""}" onclick="selectEventThemeImage('${item.url}')" aria-label="${safeLabel}"><img class="etp-thumb-img" src="${item.url}" loading="lazy" decoding="async" alt="${safeLabel}"></button>`;
     }).join("");
 }
 
@@ -492,15 +493,6 @@ function handleUploadEventTheme(event) {
         img.src = String(reader.result || "");
     };
     reader.readAsDataURL(file);
-}
-
-function resetEventThemeImage() {
-    if (!currentOverviewEvent) return;
-    localStorage.removeItem(_eventThemeStorageKey(currentOverviewEvent.event_id));
-    localStorage.removeItem(_eventColorStorageKey(currentOverviewEvent.event_id));
-    applyActiveEventTheme(currentOverviewEvent);
-    renderEventThemePicker();
-    showAlert("עיצוב האירוע אופס לברירת המחדל.", "success");
 }
 
 const UI_ICONS = {
@@ -619,6 +611,19 @@ function toggleFloatingDockCollapsed() {
     renderFloatingDock(currentActiveViewId);
 }
 
+const loadedEventTabs = new Set();
+
+function _loadEventTabData(tabName) {
+    if (!currentOverviewEvent) return Promise.resolve();
+    loadedEventTabs.add(tabName);
+    if (tabName === "vendors") return loadVendors();
+    if (tabName === "guests") return loadGuests();
+    if (tabName === "tasks") return loadTasks();
+    if (tabName === "ai") return loadAiHistory();
+    if (tabName === "collab") return refreshCollaborators();
+    return Promise.resolve();
+}
+
 function switchEventTab(tabName) {
     const picker = document.getElementById("event-theme-picker");
     if (picker) picker.classList.add("hidden");
@@ -630,6 +635,9 @@ function switchEventTab(tabName) {
         if (el) el.classList.toggle("hidden", key !== validTab);
     });
     renderFloatingDock(currentActiveViewId);
+    if (currentOverviewEvent && !loadedEventTabs.has(validTab)) {
+        _loadEventTabData(validTab);
+    }
     if (validTab === "ai") {
         requestAnimationFrame(() => scrollAiChatToBottom(false));
     }
@@ -684,9 +692,7 @@ function setNavbarVisible(isVisible) {
 }
 
 function setActiveNavTab(moduleName) {
-    const btnCollab = document.getElementById("nav-btn-collab");
     const btnAccount = document.getElementById("nav-btn-account");
-    if (btnCollab) btnCollab.classList.toggle("active", moduleName === "collab");
     if (btnAccount) btnAccount.classList.toggle("active", moduleName === "account");
 }
 
@@ -927,10 +933,6 @@ function updateUserInfoInUI(user) {
         navNameEl.textContent = `${user.first_name} ${user.last_name}`;
     }
     _renderUserAvatars(user);
-    const orgLabelEl = document.getElementById("events-organizer-label");
-    if (orgLabelEl) {
-        orgLabelEl.textContent = user.email;
-    }
     document.getElementById("profile-full-name").textContent = `${user.first_name} ${user.last_name}`;
     document.getElementById("profile-email").textContent = user.email;
     document.getElementById("profile-first-name").value = user.first_name;
@@ -1558,7 +1560,9 @@ async function openOverview(eventId, initialTab = "vendors") {
     if (collabEventIdEl) collabEventIdEl.value = currentOverviewEvent.event_id;
     const addCollabForm = document.getElementById("add-collab-form");
     if (addCollabForm) addCollabForm.classList.toggle("hidden", currentOverviewAccessLevel !== "owner");
-    switchEventTab(initialTab);
+    loadedEventTabs.clear();
+    expandedVendorIds.clear();
+    expandedGuestIds.clear();
     closeVendorForm();
     closeGuestForm();
     closeTaskForm();
@@ -1569,13 +1573,7 @@ async function openOverview(eventId, initialTab = "vendors") {
     if (guestSearch) guestSearch.value = "";
     const taskFilter = document.getElementById("task-filter");
     if (taskFilter) taskFilter.value = "";
-    await Promise.all([
-        loadVendors(),
-        loadGuests(),
-        loadTasks(),
-        loadAiHistory(),
-        refreshCollaborators(),
-    ]);
+    switchEventTab(initialTab);
 }
 
 /* ==========================================================
@@ -1799,7 +1797,13 @@ async function toggleVendorSelected(vendorId, isSelected, checkboxEl = null) {
 
 async function deleteVendor(vendorId) {
     const v = cachedVendors.find((x) => x.vendor_id === vendorId);
-    if (!confirm(`למחוק את הספק "${v ? v.name : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "מחיקת ספק",
+        message: `אתה בטוח שאתה רוצה למחוק את הספק "${v ? v.name : ""}"?`,
+        confirmText: "מחק",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/vendors/delete", "POST", { vendor_id: vendorId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadVendors();
@@ -2149,7 +2153,13 @@ async function saveInlineGuestSplit(guestId) {
 
 async function deleteGuest(guestId) {
     const g = cachedGuests.find((x) => x.guest_id === guestId);
-    if (!confirm(`להסיר את המוזמן "${g ? g.name : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "הסרת מוזמן",
+        message: `אתה בטוח שאתה רוצה להסיר את המוזמן "${g ? g.name : ""}"?`,
+        confirmText: "הסר",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/guests/delete", "POST", { guest_id: guestId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadGuests();
@@ -2482,6 +2492,7 @@ async function loadTasks() {
     cachedTasks = data.tasks || [];
     const s = data.summary;
     document.getElementById("ts-total").textContent = s.total_tasks;
+    document.getElementById("ts-todo").textContent = s.todo + s.in_progress;
     document.getElementById("ts-todo").textContent = s.todo;
     const inProgEl = document.getElementById("ts-in-progress");
     if (inProgEl) inProgEl.textContent = s.in_progress;
@@ -2577,7 +2588,13 @@ async function updateTaskStatus(taskId, status) {
 
 async function deleteTask(taskId) {
     const t = cachedTasks.find((x) => x.task_id === taskId);
-    if (!confirm(`למחוק את המשימה "${t ? t.title : ""}"?`)) return;
+    const ok = await openConfirmModal({
+        title: "מחיקת משימה",
+        message: `אתה בטוח שאתה רוצה למחוק את המשימה "${t ? t.title : ""}"?`,
+        confirmText: "מחק",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/tasks/delete", "POST", { task_id: taskId });
     showAlert(data.ok ? data.message : data.error, data.ok ? "success" : "error");
     await loadTasks();
@@ -2718,7 +2735,13 @@ async function requestAiRecommendations(focus = "all") {
 
 async function handleClearAiHistory() {
     if (!currentOverviewEvent) return;
-    if (!confirm("לנקות את היסטוריית הצ'אט של עוזר ה-AI עבור אירוע זה?")) return;
+    const ok = await openConfirmModal({
+        title: "ניקוי היסטוריית צ'אט",
+        message: "אתה בטוח שאתה רוצה לנקות את היסטוריית הצ'אט של עוזר ה-AI עבור אירוע זה?",
+        confirmText: "נקה היסטוריה",
+        isDanger: true,
+    });
+    if (!ok) return;
     const { data } = await apiRequest("/api/ai/clear", "POST", {
         event_id: currentOverviewEvent.event_id,
     });
@@ -2810,11 +2833,6 @@ async function deleteFromOverview() {
 function openCollabForEventId(eventId) {
     hideAlert();
     openOverview(eventId, "collab");
-}
-
-function openCollabForCurrentEvent() {
-    if (!currentOverviewEvent) return;
-    switchEventTab("collab");
 }
 
 async function handleAddCollaborator(event) {
@@ -3170,20 +3188,6 @@ function toggleAuthMailbox() {
     });
 })();
 
-
-function scrollToEventSection(sectionId, btnEl) {
-    const el = document.getElementById(sectionId);
-    if (el) {
-        el.scrollIntoView({ behavior: "smooth", block: "start" });
-        el.classList.remove("section-pulse");
-        void el.offsetWidth;
-        el.classList.add("section-pulse");
-    }
-    if (btnEl) {
-        document.querySelectorAll("#event-dock button").forEach((b) => b.classList.remove("active"));
-        btnEl.classList.add("active");
-    }
-}
 
 function focusAiAssistant() {
     switchEventTab("ai");

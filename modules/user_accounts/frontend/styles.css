@@ -2399,7 +2399,6 @@ body:not(.auth-active) .btn-danger:hover {
 
 /* Soft rounded cards for profile, collab, event form & sections */
 body:not(.auth-active) #event-form-view.card,
-body:not(.auth-active) #collaboration-view.card,
 body:not(.auth-active) #profile-view.card,
 body:not(.auth-active) #rsvp-view.card {
     background: var(--paper);
@@ -3437,12 +3436,21 @@ body[data-event-theme] #event-overview-view>.section-header.ov-hero-clean {
 
 .etp-thumb {
     height: 68px;
+    width: 100%;
+    padding: 0;
+    overflow: hidden;
     border-radius: 14px;
     border: 2.5px solid transparent;
-    background-size: cover;
-    background-position: center;
+    background: var(--cream);
     cursor: pointer;
     transition: transform 0.2s var(--spring), border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.etp-thumb-img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 .etp-thumb:hover {
