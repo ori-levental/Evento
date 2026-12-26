@@ -912,6 +912,8 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 self._serve_static("styles.css", "text/css; charset=utf-8")
             elif path == "/app.js":
                 self._serve_static("app.js", "application/javascript; charset=utf-8")
+            elif path in ("/favicon.svg", "/favicon.ico"):
+                self._serve_static("favicon.svg", "image/svg+xml")
             elif path.startswith("/assets/themes/") and ".." not in path:
                 rel_asset = path.lstrip("/")
                 ext = os.path.splitext(rel_asset)[1].lower()
