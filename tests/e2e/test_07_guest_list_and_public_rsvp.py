@@ -13,8 +13,10 @@ def run() -> None:
         page = context.new_page()
         register_and_login_ui(page, prefix="tc07")
         create_event_ui(page, name="חתונת RSVP", event_type="Wedding", attendees=100)
-        page.click("#events-grid button:has-text('צפה בפרטים')")
-        page.wait_for_selector("#guests-section", timeout=10000)
+        page.click("#events-grid .event-card.ev-card")
+        page.wait_for_selector("#top-subbar button[data-event-tab='guests']", timeout=10000)
+        page.click("#top-subbar button[data-event-tab='guests']")
+        page.wait_for_selector("#guests-section:not(.hidden)", timeout=10000)
 
         page.click("#guest-add-btn")
         page.fill("#guest-name", "שרה לוי")
@@ -24,7 +26,7 @@ def run() -> None:
         page.wait_for_selector("#guests-list:has-text('שרה לוי')", timeout=10000)
 
         # Extract public RSVP link via alert message
-        page.click("#guests-list button:has-text('קישור RSVP')")
+        page.click("#guests-list button[data-action='copy-rsvp']")
         alert_text = page.locator("#alert-box").inner_text()
         match = re.search(r"(https?://\S+\?rsvp=\S+)", alert_text)
         assert match, f"RSVP link not found in alert: {alert_text}"
@@ -47,8 +49,10 @@ def run() -> None:
 
         # Reload organizer guest list -> confirmed headcount should be 3
         page.reload(wait_until="networkidle")
-        page.click("#events-grid button:has-text('צפה בפרטים')")
-        page.wait_for_selector("#gs-headcount", timeout=10000)
+        page.click("#events-grid .event-card.ev-card")
+        page.wait_for_selector("#top-subbar button[data-event-tab='guests']", timeout=10000)
+        page.click("#top-subbar button[data-event-tab='guests']")
+        page.wait_for_function("() => document.getElementById('gs-headcount').innerText.trim() === '3'", timeout=10000)
         assert page.locator("#gs-headcount").inner_text().strip() == "3"
         browser.close()
 

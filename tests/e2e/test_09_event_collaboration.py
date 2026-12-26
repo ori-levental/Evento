@@ -12,8 +12,10 @@ def run() -> None:
         register_and_login_ui(page, prefix="tc09")
         create_event_ui(page, name="אירוע משותף", event_type="Family Gathering", attendees=40)
 
-        page.click("#nav-btn-collab")
-        page.wait_for_selector("#collaboration-view:not(.hidden)", timeout=10000)
+        page.click("#events-grid .event-card.ev-card")
+        page.wait_for_selector("#top-subbar button[data-event-tab='collab']", timeout=10000)
+        page.click("#top-subbar button[data-event-tab='collab']")
+        page.wait_for_selector("#collab-section:not(.hidden)", timeout=10000)
         partner = unique_email("partner")
         page.fill("#collab-target-email", partner)
         page.select_option("#collab-role", "co_organizer")

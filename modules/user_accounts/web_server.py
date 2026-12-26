@@ -488,7 +488,7 @@ def handle_api_request(
                     if path == "/api/events/detail" and method == "GET":
                         q_params = dict(q_params)
                         q_params["organizer_id"] = ev_obj.organizer_id
-                    elif path == "/api/events/update" and method == "POST" and collab_rec.role == "co_organizer":
+                    elif path in ("/api/events/update", "/api/events/public-rsvp") and method == "POST" and collab_rec.role == "co_organizer":
                         body = dict(body)
                         body["organizer_id"] = ev_obj.organizer_id
 
@@ -523,6 +523,57 @@ def handle_api_request(
             except AuthenticationError:
                 user_email = ""
         return handle_ai_api_request(ctx.ai_ctx, method, path, q_params, body, user_email)
+
+    # Delegate /api/rsvp/open (Open Public Event Self-Registration – no login required)
+    if path == "/api/rsvp/open":
+        from modules.event_management.service import EventNotFoundError as _EvNotFound
+        from modules.guest_management.validators import GuestValidationError as _GuestValErr
+        from modules.guest_management.web_server import serialize_guest as _ser_guest
+        try:
+            if method == "GET":
+                pub_token = str(q_params.get("token") or "").strip()
+                ev_obj = ctx.event_ctx.service.get_by_public_rsvp_token(pub_token)
+                return HTTPStatus.OK, {
+                    "ok": True,
+                    "event": {
+                        "event_id": ev_obj.event_id,
+                        "name": ev_obj.name,
+                        "event_type": ev_obj.event_type,
+                        "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
+                        "public_rsvp_max_guests": ev_obj.public_rsvp_max_guests,
+                    },
+                }
+            if method == "POST":
+                pub_token = str(body.get("token") or "").strip()
+                ev_obj = ctx.event_ctx.service.get_by_public_rsvp_token(pub_token)
+                guest = ctx.guest_ctx.service.register_public_guest(
+                    event_id=ev_obj.event_id,
+                    name=body.get("name", ""),
+                    email=body.get("email", ""),
+                    phone=body.get("phone", ""),
+                    dietary_notes=body.get("dietary_notes", ""),
+                    attending_count=body.get("attending_count", 1),
+                    declined_count=body.get("declined_count", 0),
+                    maybe_count=body.get("maybe_count", 0),
+                    max_guests=ev_obj.public_rsvp_max_guests,
+                )
+                return HTTPStatus.CREATED, {
+                    "ok": True,
+                    "message": "נרשמת לאירוע בהצלחה! תודה רבה.",
+                    "guest": _ser_guest(guest),
+                    "event": {
+                        "event_id": ev_obj.event_id,
+                        "name": ev_obj.name,
+                        "event_type": ev_obj.event_type,
+                        "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
+                        "public_rsvp_max_guests": ev_obj.public_rsvp_max_guests,
+                    },
+                }
+            return HTTPStatus.NOT_FOUND, {"ok": False, "error": "נתיב API לא נמצא."}
+        except _EvNotFound as exc:
+            return HTTPStatus.NOT_FOUND, {"ok": False, "error": str(exc)}
+        except _GuestValErr as exc:
+            return HTTPStatus.BAD_REQUEST, {"ok": False, "error": "; ".join(exc.errors), "errors": exc.errors}
 
     # Delegate /api/rsvp* (Public Guest RSVP Portal – no login required) and /api/guests* to Module 6
     if path.startswith("/api/rsvp"):
@@ -803,6 +854,8 @@ def create_request_handler(ctx: UserAccountsAppContext):
             if not os.path.isfile(full_path):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
+            is_binary_image = content_type.startswith("image/") and "svg" not in content_type
+            cache_header = "public, max-age=86400" if (is_binary_image or rel_path == "favicon.svg") else "no-cache"
             st = os.stat(full_path)
             sig = (st.st_mtime, st.st_size)
             etag = f'"{int(st.st_mtime_ns)}-{st.st_size}"'
@@ -810,7 +863,7 @@ def create_request_handler(ctx: UserAccountsAppContext):
             if if_none_match == etag:
                 self.send_response(HTTPStatus.NOT_MODIFIED)
                 self.send_header("ETag", etag)
-                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Cache-Control", cache_header)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -821,14 +874,18 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 else:
                     with open(full_path, "rb") as f:
                         raw = f.read()
-                    compressed = gzip.compress(raw, compresslevel=5) if len(raw) > 1024 else b""
+                    compressed = (
+                        gzip.compress(raw, compresslevel=5)
+                        if (not is_binary_image and len(raw) > 1024)
+                        else b""
+                    )
                     static_cache[rel_path] = (sig, raw, compressed)
             use_gzip = bool(compressed) and self._accepts_gzip()
             body_bytes = compressed if use_gzip else raw
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("ETag", etag)
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", cache_header)
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
@@ -861,6 +918,22 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 self._serve_static("styles.css", "text/css; charset=utf-8")
             elif path == "/app.js":
                 self._serve_static("app.js", "application/javascript; charset=utf-8")
+            elif path in ("/favicon.svg", "/favicon.ico"):
+                self._serve_static("favicon.svg", "image/svg+xml")
+            elif path.startswith("/assets/themes/") and ".." not in path:
+                rel_asset = path.lstrip("/")
+                ext = os.path.splitext(rel_asset)[1].lower()
+                mime_map = {
+                    ".png": "image/png",
+                    ".jpg": "image/jpeg",
+                    ".jpeg": "image/jpeg",
+                    ".webp": "image/webp",
+                    ".svg": "image/svg+xml",
+                }
+                if ext in mime_map:
+                    self._serve_static(rel_asset, mime_map[ext])
+                else:
+                    self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
             else:
                 self.send_error(HTTPStatus.NOT_FOUND, "Not Found")
 
