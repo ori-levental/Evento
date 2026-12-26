@@ -1,18 +1,31 @@
 <!DOCTYPE html>
 <html lang="he" dir="rtl">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
-    <link rel="stylesheet" href="/styles.css?v=10">
+    <link rel="stylesheet" href="/styles.css?v=13">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Rubik:wght@500;600;700;800&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=Assistant:wght@400;500;600;700;800&family=Outfit:wght@600;700;800;900&family=Rubik:wght@500;600;700;800&display=swap"
+        rel="stylesheet">
 </head>
+
 <body class="auth-active">
+    <!-- Ambient modern editorial theme mosaic behind the general Events Dashboard -->
+    <div id="dashboard-theme-backdrop" class="dashboard-theme-backdrop hidden" aria-hidden="true">
+        <div class="dtb-tile dtb-1" style="background-image:url('/assets/themes/wedding.jpg')"></div>
+        <div class="dtb-tile dtb-2" style="background-image:url('/assets/themes/party_02.jpg')"></div>
+        <div class="dtb-tile dtb-3" style="background-image:url('/assets/themes/birthday.jpg')"></div>
+        <div class="dtb-tile dtb-4" style="background-image:url('/assets/themes/family.jpg')"></div>
+        <div class="dtb-tile dtb-5" style="background-image:url('/assets/themes/other.jpg')"></div>
+        <div class="dtb-veil"></div>
+    </div>
     <div class="app-container">
         <!-- BRAND LOGO HEADER -->
-                <header class="brand-header">
+        <header class="brand-header">
             <div class="evento-wordmark-clean" dir="ltr">EVENTO</div>
             <p class="subtitle-clean">ניהול ותכנון אירועים</p>
         </header>
@@ -20,11 +33,13 @@
         <!-- TOP TOOLBAR NAVBAR (VISIBLE WHEN LOGGED IN; WHEN SCROLLED OUT, #event-dock APPEARS) -->
         <nav id="top-navbar" class="top-navbar card hidden">
             <div class="user-profile-pill">
-                <button type="button" id="nav-btn-account" class="user-profile-trigger" onclick="switchMainModule('account')" aria-label="הגדרות חשבון">
+                <button type="button" id="nav-btn-account" class="user-profile-trigger"
+                    onclick="switchMainModule('account')" aria-label="הגדרות חשבון">
                     <span id="nav-user-avatar" class="user-avatar-circle">I</span>
                     <span id="nav-user-name" class="nav-user-name">Israel Israeli</span>
                 </button>
-                <button type="button" id="nav-btn-logout" class="user-logout-pill-btn" onclick="handleLogout()" aria-label="התנתק">התנתק</button>
+                <button type="button" id="nav-btn-logout" class="user-logout-pill-btn" onclick="handleLogout()"
+                    aria-label="התנתק">התנתק</button>
             </div>
 
             <div id="top-subbar" class="top-subbar hidden" role="navigation" aria-label="סרגל כלים עליון"></div>
@@ -61,8 +76,10 @@
                 <div class="liquid-pane white-invite-left">
                     <div class="invite-box">
                         <h2 class="invite-title">פעם ראשונה<br>כאן?</h2>
-                        <p class="invite-desc">הגדירו חשבון מארגן תוך דקה ורכזו את האירועים, האורחים והספקים במקום אחד.</p>
-                        <button type="button" class="btn-editorial" id="tab-register" onclick="switchAuthTab('register')">
+                        <p class="invite-desc">הגדירו חשבון מארגן תוך דקה ורכזו את האירועים, האורחים והספקים במקום אחד.
+                        </p>
+                        <button type="button" class="btn-editorial" id="tab-register"
+                            onclick="switchAuthTab('register')">
                             <span>פתח חשבון</span>
                             <span class="arr arr-right">→</span>
                         </button>
@@ -87,7 +104,8 @@
                 <div class="giant-mark bottom" data-parallax="1">EVENTO</div>
 
                 <div class="liquid-mobile-tabs" role="tablist">
-                    <button type="button" id="m-tab-login" class="active" onclick="switchAuthTab('login')">התחברות</button>
+                    <button type="button" id="m-tab-login" class="active"
+                        onclick="switchAuthTab('login')">התחברות</button>
                     <button type="button" id="m-tab-register" onclick="switchAuthTab('register')">הרשמה חדשה</button>
                 </div>
 
@@ -101,36 +119,51 @@
                             <div class="liquid-grid-2">
                                 <div class="liquid-field">
                                     <div class="draw-field">
-                                        <input type="text" id="reg-first-name" class="no-icon" placeholder="שם פרטי" aria-label="שם פרטי" required>
+                                        <input type="text" id="reg-first-name" class="no-icon" placeholder="שם פרטי"
+                                            aria-label="שם פרטי" required>
                                     </div>
                                 </div>
                                 <div class="liquid-field">
                                     <div class="draw-field">
-                                        <input type="text" id="reg-last-name" class="no-icon" placeholder="שם משפחה" aria-label="שם משפחה" required>
+                                        <input type="text" id="reg-last-name" class="no-icon" placeholder="שם משפחה"
+                                            aria-label="שם משפחה" required>
                                     </div>
                                 </div>
                             </div>
 
                             <div class="liquid-field">
                                 <div class="draw-field">
-                                    <input type="email" id="reg-email" class="email-rtl-placeholder" placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
+                                    <input type="email" id="reg-email" class="email-rtl-placeholder"
+                                        placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
                                 </div>
                             </div>
 
                             <div class="liquid-grid-2">
                                 <div class="liquid-field">
                                     <div class="draw-field">
-                                        <input type="password" id="reg-password" placeholder="סיסמה" aria-label="סיסמה" oninput="updatePasswordChecklist()" required>
-                                        <button type="button" class="liquid-eye-btn" data-toggle-pw="reg-password" aria-label="הצג סיסמה">
-                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        <input type="password" id="reg-password" placeholder="סיסמה" aria-label="סיסמה"
+                                            oninput="updatePasswordChecklist()" required>
+                                        <button type="button" class="liquid-eye-btn" data-toggle-pw="reg-password"
+                                            aria-label="הצג סיסמה">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" stroke-width="1.8">
+                                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
                                         </button>
                                     </div>
                                 </div>
                                 <div class="liquid-field">
                                     <div class="draw-field">
-                                        <input type="password" id="reg-confirm-password" placeholder="אימות סיסמה" aria-label="אימות סיסמה" oninput="updatePasswordChecklist()" required>
-                                        <button type="button" class="liquid-eye-btn" data-toggle-pw="reg-confirm-password" aria-label="הצג סיסמה">
-                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                        <input type="password" id="reg-confirm-password" placeholder="אימות סיסמה"
+                                            aria-label="אימות סיסמה" oninput="updatePasswordChecklist()" required>
+                                        <button type="button" class="liquid-eye-btn"
+                                            data-toggle-pw="reg-confirm-password" aria-label="הצג סיסמה">
+                                            <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+                                                stroke="currentColor" stroke-width="1.8">
+                                                <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                                                <circle cx="12" cy="12" r="3" />
+                                            </svg>
                                         </button>
                                     </div>
                                 </div>
@@ -158,15 +191,22 @@
                         <form id="login-form" onsubmit="handleLogin(event)">
                             <div class="liquid-field">
                                 <div class="draw-field">
-                                    <input type="email" id="login-email" class="email-rtl-placeholder" placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
+                                    <input type="email" id="login-email" class="email-rtl-placeholder"
+                                        placeholder="כתובת אימייל" aria-label="כתובת אימייל" required>
                                 </div>
                             </div>
 
                             <div class="liquid-field">
                                 <div class="draw-field">
-                                    <input type="password" id="login-password" placeholder="סיסמה" aria-label="סיסמה" required>
-                                    <button type="button" class="liquid-eye-btn" data-toggle-pw="login-password" aria-label="הצג סיסמה">
-                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                                    <input type="password" id="login-password" placeholder="סיסמה" aria-label="סיסמה"
+                                        required>
+                                    <button type="button" class="liquid-eye-btn" data-toggle-pw="login-password"
+                                        aria-label="הצג סיסמה">
+                                        <svg width="17" height="17" viewBox="0 0 24 24" fill="none"
+                                            stroke="currentColor" stroke-width="1.8">
+                                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
                                     </button>
                                 </div>
                             </div>
@@ -174,7 +214,8 @@
                             <button type="submit" class="btn-liquid-primary">התחבר</button>
 
                             <div class="liquid-form-meta">
-                                <button type="button" class="liquid-link-btn" onclick="showForgotView()">שכחתי את הסיסמה?</button>
+                                <button type="button" class="liquid-link-btn" onclick="showForgotView()">שכחתי את
+                                    הסיסמה?</button>
                                 <span class="liquid-brand-mini">EVENTO</span>
                             </div>
                         </form>
@@ -200,22 +241,39 @@
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="rsvp-attending-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--sage)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg> מגיעים</label>
-                        <input type="number" id="rsvp-attending-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
+                        <label for="rsvp-attending-count" class="icon-label"><svg viewBox="0 0 24 24" width="15"
+                                height="15" fill="none" stroke="var(--sage)" stroke-width="2.4" stroke-linecap="round"
+                                stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg> מגיעים</label>
+                        <input type="number" id="rsvp-attending-count" min="0" value="0"
+                            oninput="updateRsvpQuotaHint()">
                     </div>
                     <div class="form-group">
-                        <label for="rsvp-maybe-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> לא יודעים</label>
+                        <label for="rsvp-maybe-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15"
+                                fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round"
+                                stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg> לא יודעים</label>
                         <input type="number" id="rsvp-maybe-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
                     </div>
                     <div class="form-group">
-                        <label for="rsvp-declined-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--terracotta)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> לא מגיעים</label>
+                        <label for="rsvp-declined-count" class="icon-label"><svg viewBox="0 0 24 24" width="15"
+                                height="15" fill="none" stroke="var(--terracotta)" stroke-width="2.4"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg> לא מגיעים</label>
                         <input type="number" id="rsvp-declined-count" min="0" value="0" oninput="updateRsvpQuotaHint()">
                     </div>
                 </div>
                 <p class="muted-text small" id="rsvp-quota-live"></p>
                 <div class="form-group">
                     <label for="rsvp-public-dietary">הערות תזונה / אלרגיות</label>
-                    <input type="text" id="rsvp-public-dietary" maxlength="300" placeholder="צמחוני, טבעוני, ללא גלוטן...">
+                    <input type="text" id="rsvp-public-dietary" maxlength="300"
+                        placeholder="צמחוני, טבעוני, ללא גלוטן...">
                 </div>
                 <button type="submit" class="btn btn-primary full-width">שלח אישור הגעה</button>
             </form>
@@ -244,16 +302,34 @@
                 </div>
                 <div class="form-row">
                     <div class="form-group">
-                        <label for="join-attending-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--sage)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg> מגיעים</label>
-                        <input type="number" id="join-attending-count" min="0" value="1" oninput="updatePublicJoinQuotaHint()">
+                        <label for="join-attending-count" class="icon-label"><svg viewBox="0 0 24 24" width="15"
+                                height="15" fill="none" stroke="var(--sage)" stroke-width="2.4" stroke-linecap="round"
+                                stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="20 6 9 17 4 12"></polyline>
+                            </svg> מגיעים</label>
+                        <input type="number" id="join-attending-count" min="0" value="1"
+                            oninput="updatePublicJoinQuotaHint()">
                     </div>
                     <div class="form-group">
-                        <label for="join-maybe-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg> לא יודעים</label>
-                        <input type="number" id="join-maybe-count" min="0" value="0" oninput="updatePublicJoinQuotaHint()">
+                        <label for="join-maybe-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15"
+                                fill="none" stroke="var(--amber)" stroke-width="2.2" stroke-linecap="round"
+                                stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path>
+                                <line x1="12" y1="17" x2="12.01" y2="17"></line>
+                            </svg> לא יודעים</label>
+                        <input type="number" id="join-maybe-count" min="0" value="0"
+                            oninput="updatePublicJoinQuotaHint()">
                     </div>
                     <div class="form-group">
-                        <label for="join-declined-count" class="icon-label"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="var(--terracotta)" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg> לא מגיעים</label>
-                        <input type="number" id="join-declined-count" min="0" value="0" oninput="updatePublicJoinQuotaHint()">
+                        <label for="join-declined-count" class="icon-label"><svg viewBox="0 0 24 24" width="15"
+                                height="15" fill="none" stroke="var(--terracotta)" stroke-width="2.4"
+                                stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="18" y1="6" x2="6" y2="18"></line>
+                                <line x1="6" y1="6" x2="18" y2="18"></line>
+                            </svg> לא מגיעים</label>
+                        <input type="number" id="join-declined-count" min="0" value="0"
+                            oninput="updatePublicJoinQuotaHint()">
                     </div>
                 </div>
                 <p class="muted-text small" id="join-quota-live"></p>
@@ -265,7 +341,8 @@
             </form>
             <div id="join-success-box" class="mt-16 hidden">
                 <p class="muted-text" id="join-success-text"></p>
-                <a id="join-personal-link" href="#" class="btn btn-outline full-width mt-12">פתח קישור אישי לעדכון עתידי</a>
+                <a id="join-personal-link" href="#" class="btn btn-outline full-width mt-12">פתח קישור אישי לעדכון
+                    עתידי</a>
             </div>
         </section>
 
@@ -291,7 +368,8 @@
                 </div>
                 <div class="form-group">
                     <label for="forgot-new-password">סיסמה חדשה</label>
-                    <input type="password" id="forgot-new-password" placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
+                    <input type="password" id="forgot-new-password"
+                        placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
                 </div>
                 <div class="form-group">
                     <label for="forgot-confirm-password">אימות סיסמה חדשה</label>
@@ -314,7 +392,8 @@
             <div class="section-header">
                 <div>
                     <h2>לוח האירועים שלי</h2>
-                    <p class="muted-text">צור אירוע חדש או נהל את האירועים של <strong id="events-organizer-label"></strong>.</p>
+                    <p class="muted-text">צור אירוע חדש או נהל את האירועים של <strong
+                            id="events-organizer-label"></strong>.</p>
                 </div>
             </div>
 
@@ -366,7 +445,8 @@
 
                 <div class="form-actions">
                     <button type="submit" class="btn btn-primary">שמור אירוע</button>
-                    <button type="button" class="btn btn-outline" onclick="showEventsDashboard()">ביטול וחזרה ללוח האירועים</button>
+                    <button type="button" class="btn btn-outline" onclick="showEventsDashboard()">ביטול וחזרה ללוח
+                        האירועים</button>
                 </div>
             </form>
         </section>
@@ -389,10 +469,36 @@
                     </div>
                 </div>
                 <div class="ov-hero-actions">
-                    <button type="button" id="overview-edit-btn" class="ov-hero-btn" onclick="openEditFromOverview()">עריכה</button>
-                    <button type="button" id="overview-delete-btn" class="ov-hero-btn ov-hero-danger" onclick="deleteFromOverview()">מחיקה</button>
-                    <button type="button" class="ov-hero-btn ov-hero-back" onclick="showEventsDashboard()">← חזרה</button>
+                    <button type="button" id="overview-theme-btn" class="ov-hero-btn"
+                        onclick="toggleEventThemePicker()">עיצוב האירוע</button>
+                    <button type="button" id="overview-edit-btn" class="ov-hero-btn"
+                        onclick="openEditFromOverview()">עריכה</button>
+                    <button type="button" id="overview-delete-btn" class="ov-hero-btn ov-hero-danger"
+                        onclick="deleteFromOverview()">מחיקה</button>
+                    <button type="button" class="ov-hero-btn ov-hero-back" onclick="showEventsDashboard()">←
+                        חזרה</button>
                 </div>
+            </div>
+
+            <!-- PER-EVENT DESIGN STUDIO (COLOR THEME + REAL PHOTO GALLERY + PRIVATE USER PHOTOS) -->
+            <div id="event-theme-picker" class="event-theme-picker hidden">
+                <div class="etp-header">
+                    <div>
+                        <strong>עיצוב האירוע</strong>
+                        <span class="muted-text small">בחר ערכת צבעים ותמונת רקע מהמאגר או מהתמונות האישיות שלך.</span>
+                    </div>
+                    <div class="etp-actions">
+                        <input type="file" id="event-theme-upload" accept="image/*" class="hidden" onchange="handleUploadEventTheme(event)">
+                        <button type="button" class="btn btn-primary btn-sm" onclick="triggerEventThemeUpload()">+ הוסף תמונה אישית</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="resetEventThemeImage()">איפוס</button>
+                        <button type="button" class="btn btn-outline btn-sm" onclick="toggleEventThemePicker(false)">סגור</button>
+                    </div>
+                </div>
+                <div class="etp-section-label">ערכת צבעים</div>
+                <div id="event-color-swatches" class="etp-swatches"></div>
+                <div class="etp-section-label">תמונת רקע</div>
+                <div id="event-theme-tabs" class="etp-tabs"></div>
+                <div id="event-theme-grid" class="etp-grid"></div>
             </div>
 
             <!-- VENDOR MANAGEMENT (Module 4) -->
@@ -412,15 +518,19 @@
                             <option value="Decoration">עיצוב</option>
                             <option value="Other">אחר</option>
                         </select>
-                        <button type="button" id="vendor-add-btn" class="btn btn-primary" onclick="openVendorForm()">+ הוסף ספק</button>
+                        <button type="button" id="vendor-add-btn" class="btn btn-primary" onclick="openVendorForm()">+
+                            הוסף ספק</button>
                     </div>
                 </div>
 
                 <div class="vendor-summary">
-                    <div class="detail-box"><span class="detail-label">ספקים</span><strong id="vs-count">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">סה״כ עלות (נבחרים)</span><strong id="vs-total">₪0</strong></div>
+                    <div class="detail-box"><span class="detail-label">ספקים</span><strong id="vs-count">0</strong>
+                    </div>
+                    <div class="detail-box"><span class="detail-label">סה״כ עלות (נבחרים)</span><strong
+                            id="vs-total">₪0</strong></div>
                     <div class="detail-box"><span class="detail-label">שולם</span><strong id="vs-paid">₪0</strong></div>
-                    <div class="detail-box"><span class="detail-label">יתרה לתשלום</span><strong id="vs-balance" class="balance">₪0</strong></div>
+                    <div class="detail-box"><span class="detail-label">יתרה לתשלום</span><strong id="vs-balance"
+                            class="balance">₪0</strong></div>
                 </div>
 
                 <form id="vendor-form" class="vendor-form hidden" onsubmit="handleSaveVendor(event)">
@@ -428,7 +538,8 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label for="vendor-name">שם הספק</label>
-                            <input type="text" id="vendor-name" maxlength="80" placeholder="למשל: קייטרינג השף" required>
+                            <input type="text" id="vendor-name" maxlength="80" placeholder="למשל: קייטרינג השף"
+                                required>
                         </div>
                         <div class="form-group">
                             <label for="vendor-category">קטגוריה</label>
@@ -494,10 +605,12 @@
                 <div class="section-header">
                     <div>
                         <h3>מוזמנים ואישורי הגעה</h3>
-                        <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.</p>
+                        <p class="muted-text">ניהול מוזמנים, חיפוש, סטטוס הגעה והעתקת קישור RSVP אישי לאורח ללא התחברות.
+                        </p>
                     </div>
                     <div class="vendor-toolbar">
-                        <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון" oninput="debouncedLoadGuests()">
+                        <input type="text" id="guest-search" placeholder="חיפוש לפי שם / מייל / טלפון"
+                            oninput="debouncedLoadGuests()">
                         <select id="guest-filter" onchange="loadGuests()" aria-label="סינון לפי סטטוס RSVP">
                             <option value="">כל הסטטוסים</option>
                             <option value="attending">מגיע</option>
@@ -505,17 +618,24 @@
                             <option value="pending">ממתין</option>
                             <option value="declined">לא מגיע</option>
                         </select>
-                        <input type="file" id="guest-import-file" accept=".xlsx,.csv" class="hidden" onchange="handleImportGuestsFile(event)">
-                        <button type="button" id="guest-import-btn" class="btn btn-outline" onclick="triggerGuestImport()">העלה מאקסל</button>
-                        <button type="button" id="guest-export-btn" class="btn btn-outline" onclick="exportGuestsCsv()">הורד רשימה</button>
-                        <button type="button" id="guest-add-btn" class="btn btn-primary" onclick="openGuestForm()">+ הוסף מוזמן</button>
+                        <input type="file" id="guest-import-file" accept=".xlsx,.csv" class="hidden"
+                            onchange="handleImportGuestsFile(event)">
+                        <button type="button" id="guest-import-btn" class="btn btn-outline"
+                            onclick="triggerGuestImport()">העלה מאקסל</button>
+                        <button type="button" id="guest-export-btn" class="btn btn-outline"
+                            onclick="exportGuestsCsv()">הורד רשימה</button>
+                        <button type="button" id="guest-add-btn" class="btn btn-primary" onclick="openGuestForm()">+
+                            הוסף מוזמן</button>
                     </div>
                 </div>
 
                 <div class="vendor-summary">
-                    <div class="detail-box"><span class="detail-label">סך הכל הזמנות</span><strong id="gs-total">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">הזמנות ממתינות לתשובה</span><strong id="gs-pending">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">סה״כ משתתפים מאושרים</span><strong id="gs-headcount">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">סך הכל הזמנות</span><strong
+                            id="gs-total">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">הזמנות ממתינות לתשובה</span><strong
+                            id="gs-pending">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">סה״כ משתתפים מאושרים</span><strong
+                            id="gs-headcount">0</strong></div>
                 </div>
                 <div id="public-rsvp-bar" class="public-rsvp-bar">
                     <div class="public-rsvp-info">
@@ -525,18 +645,37 @@
                     <div class="public-rsvp-controls">
                         <label class="public-rsvp-limit-label" for="public-rsvp-max-guests">
                             <span>מקס׳ נפשות לנרשם:</span>
-                            <input type="number" id="public-rsvp-max-guests" min="1" placeholder="ללא הגבלה" title="למשל: 2 = הנרשם + פלוס אחד; ריק = ללא הגבלה">
+                            <input type="number" id="public-rsvp-max-guests" min="1" placeholder="ללא הגבלה"
+                                title="למשל: 2 = הנרשם + פלוס אחד; ריק = ללא הגבלה">
                         </label>
-                        <button type="button" id="public-rsvp-save-btn" class="btn btn-outline btn-sm" onclick="savePublicRsvpSettings()">שמור הגבלה</button>
+                        <button type="button" id="public-rsvp-save-btn" class="btn btn-outline btn-sm"
+                            onclick="savePublicRsvpSettings()">שמור הגבלה</button>
                         <span class="guest-actions-divider" aria-hidden="true"></span>
-                        <button type="button" id="public-rsvp-copy-btn" class="btn btn-primary btn-icon-only" onclick="copyOpenJoinLink()" aria-label="העתק קישור הרשמה כללי">
-                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="3"></circle><circle cx="6" cy="12" r="3"></circle><circle cx="18" cy="19" r="3"></circle><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line></svg>
+                        <button type="button" id="public-rsvp-copy-btn" class="btn btn-primary btn-icon-only"
+                            onclick="copyOpenJoinLink()" aria-label="העתק קישור הרשמה כללי">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="18" cy="5" r="3"></circle>
+                                <circle cx="6" cy="12" r="3"></circle>
+                                <circle cx="18" cy="19" r="3"></circle>
+                                <line x1="8.59" y1="13.51" x2="15.42" y2="17.49"></line>
+                                <line x1="15.41" y1="6.51" x2="8.59" y2="10.49"></line>
+                            </svg>
                         </button>
-                        <button type="button" class="btn btn-whatsapp btn-icon-only" onclick="shareOpenJoinWhatsApp()" aria-label="שתף בווטסאפ">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.95L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.55 0 11.89-5.34 11.9-11.9a11.82 11.82 0 0 0-3.45-8.42Zm-8.46 18.3h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.22-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.52-5.23c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.87-9.86 9.87Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z"/></svg>
+                        <button type="button" class="btn btn-whatsapp btn-icon-only" onclick="shareOpenJoinWhatsApp()"
+                            aria-label="שתף בווטסאפ">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+                                <path
+                                    d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.5 0 .16 5.34.16 11.9c0 2.1.55 4.15 1.59 5.95L0 24l6.33-1.66a11.86 11.86 0 0 0 5.73 1.46h.01c6.55 0 11.89-5.34 11.9-11.9a11.82 11.82 0 0 0-3.45-8.42Zm-8.46 18.3h-.01a9.87 9.87 0 0 1-5.04-1.38l-.36-.22-3.76.99 1-3.66-.24-.38a9.86 9.86 0 0 1-1.52-5.23c0-5.45 4.44-9.89 9.9-9.89 2.64 0 5.13 1.03 7 2.9a9.82 9.82 0 0 1 2.89 7c0 5.45-4.44 9.87-9.86 9.87Zm5.42-7.41c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.89-.79-1.49-1.77-1.66-2.07-.17-.3-.02-.46.13-.61.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.61-.92-2.21-.24-.58-.49-.5-.67-.51h-.57c-.2 0-.52.07-.79.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.21 5.09 4.5.71.31 1.26.49 1.69.63.71.23 1.36.2 1.87.12.57-.09 1.76-.72 2.01-1.41.25-.7.25-1.29.17-1.41-.07-.12-.27-.2-.57-.35Z" />
+                            </svg>
                         </button>
-                        <button type="button" class="btn btn-outline btn-icon-only" onclick="shareOpenJoinEmail()" aria-label="שתף במייל">
-                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="2"></rect><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path></svg>
+                        <button type="button" class="btn btn-outline btn-icon-only" onclick="shareOpenJoinEmail()"
+                            aria-label="שתף במייל">
+                            <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor"
+                                stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <rect x="2" y="4" width="20" height="16" rx="2"></rect>
+                                <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -605,22 +744,28 @@
                             <option value="in_progress">בתהליך</option>
                             <option value="done">הושלם</option>
                         </select>
-                        <button type="button" id="task-add-btn" class="btn btn-primary" onclick="openTaskForm()">+ הוסף משימה</button>
+                        <button type="button" id="task-add-btn" class="btn btn-primary" onclick="openTaskForm()">+ הוסף
+                            משימה</button>
                     </div>
                 </div>
 
                 <div class="vendor-summary">
-                    <div class="detail-box"><span class="detail-label">סה״כ משימות</span><strong id="ts-total">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">לביצוע</span><strong id="ts-todo">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">הושלמו</span><strong id="ts-done">0</strong></div>
-                    <div class="detail-box"><span class="detail-label">התקדמות</span><strong id="ts-pct">0%</strong></div>
+                    <div class="detail-box"><span class="detail-label">סה״כ משימות</span><strong
+                            id="ts-total">0</strong></div>
+                    <div class="detail-box"><span class="detail-label">לביצוע</span><strong id="ts-todo">0</strong>
+                    </div>
+                    <div class="detail-box"><span class="detail-label">הושלמו</span><strong id="ts-done">0</strong>
+                    </div>
+                    <div class="detail-box"><span class="detail-label">התקדמות</span><strong id="ts-pct">0%</strong>
+                    </div>
                 </div>
 
                 <form id="task-form" class="vendor-form hidden" onsubmit="handleSaveTask(event)">
                     <input type="hidden" id="task-id">
                     <div class="form-group">
                         <label for="task-title">כותרת המשימה</label>
-                        <input type="text" id="task-title" maxlength="120" placeholder="למשל: אישור תפריט מול הקייטרינג" required>
+                        <input type="text" id="task-title" maxlength="120" placeholder="למשל: אישור תפריט מול הקייטרינג"
+                            required>
                     </div>
                     <div class="form-row">
                         <div class="form-group">
@@ -662,28 +807,68 @@
                 <div class="section-header">
                     <div>
                         <h3>עוזר תכנון חכם</h3>
-                        <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע (מצב קריאה והמלצה בלבד).</p>
+                        <p class="muted-text">המלצות חכמות למשימות, תקציב, ספקים ולוח זמנים לפי הנתונים החיים של האירוע
+                            (מצב קריאה והמלצה בלבד).</p>
                     </div>
-                    <button type="button" id="ai-clear-btn" class="btn btn-outline btn-sm" onclick="handleClearAiHistory()">נקה שיחה</button>
+                    <button type="button" id="ai-clear-btn" class="btn btn-outline btn-sm"
+                        onclick="handleClearAiHistory()">נקה שיחה</button>
                 </div>
 
                 <div class="ai-quick-actions">
-                    <button type="button" class="btn btn-secondary btn-sm" onclick="requestAiRecommendations('all')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path></svg> סקירה מלאה</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('tasks')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 11l3 3L22 4"></path><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path></svg> משימות מומלצות</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('budget')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v10"></path><path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"></path></svg> ניתוח תקציב</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('vendors')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path><path d="M8 7h8"></path><path d="M8 11h8"></path><path d="M8 15h5"></path></svg> ספקים חסרים</button>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="requestAiRecommendations('timeline')"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"></circle><polyline points="12 6 12 12 16 14"></polyline></svg> לוח זמנים</button>
+                    <button type="button" class="btn btn-secondary btn-sm"
+                        onclick="requestAiRecommendations('all')"><svg viewBox="0 0 24 24" width="14" height="14"
+                            fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
+                        </svg> סקירה מלאה</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="requestAiRecommendations('tasks')"><svg viewBox="0 0 24 24" width="14" height="14"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 11l3 3L22 4"></path>
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                        </svg> משימות מומלצות</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="requestAiRecommendations('budget')"><svg viewBox="0 0 24 24" width="14" height="14"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="9"></circle>
+                            <path d="M12 7v10"></path>
+                            <path d="M15 9.5c0-1.1-1.3-2-3-2s-3 .9-3 2 1.3 2 3 2 3 .9 3 2-1.3 2-3 2-3-.9-3-2"></path>
+                        </svg> ניתוח תקציב</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="requestAiRecommendations('vendors')"><svg viewBox="0 0 24 24" width="14" height="14"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"></path>
+                            <path d="M8 7h8"></path>
+                            <path d="M8 11h8"></path>
+                            <path d="M8 15h5"></path>
+                        </svg> ספקים חסרים</button>
+                    <button type="button" class="btn btn-outline btn-sm"
+                        onclick="requestAiRecommendations('timeline')"><svg viewBox="0 0 24 24" width="14" height="14"
+                            fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+                            stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"></circle>
+                            <polyline points="12 6 12 12 16 14"></polyline>
+                        </svg> לוח זמנים</button>
                 </div>
 
                 <div class="ai-chat-wrap">
                     <div id="ai-chat-messages" class="ai-chat-box" onscroll="updateAiScrollBottomBtn()"></div>
-                    <button type="button" id="ai-scroll-bottom-btn" class="ai-scroll-bottom-btn hidden" onclick="scrollAiChatToBottom(true)" aria-label="גלול לסוף השיחה">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14"></path><path d="m19 12-7 7-7-7"></path></svg>
+                    <button type="button" id="ai-scroll-bottom-btn" class="ai-scroll-bottom-btn hidden"
+                        onclick="scrollAiChatToBottom(true)" aria-label="גלול לסוף השיחה">
+                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor"
+                            stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 5v14"></path>
+                            <path d="m19 12-7 7-7-7"></path>
+                        </svg>
                     </button>
                 </div>
 
                 <form id="ai-chat-form" class="ai-chat-form" onsubmit="handleSendAiMessage(event)">
-                    <input type="text" id="ai-chat-input" maxlength="1000" placeholder="שאל את עוזר ה-AI על האירוע (למשל: מה חסר לי בתקציב או בספקים?)" required>
+                    <input type="text" id="ai-chat-input" maxlength="1000"
+                        placeholder="שאל את עוזר ה-AI על האירוע (למשל: מה חסר לי בתקציב או בספקים?)" required>
                     <button type="submit" class="btn btn-primary" id="ai-send-btn">שלח</button>
                 </form>
             </div>
@@ -695,7 +880,8 @@
                         <h3>ארגון משותף</h3>
                         <p class="muted-text">צרף מארגנים נוספים לאירוע זה ונהל את הרשאות הגישה שלהם.</p>
                     </div>
-                    <button type="button" class="btn btn-outline btn-sm" onclick="refreshCollaborators()">רענן רשימה</button>
+                    <button type="button" class="btn btn-outline btn-sm" onclick="refreshCollaborators()">רענן
+                        רשימה</button>
                 </div>
 
                 <form id="add-collab-form" class="vendor-form" onsubmit="handleAddCollaborator(event)">
@@ -703,7 +889,8 @@
                     <div class="form-row">
                         <div class="form-group">
                             <label for="collab-target-email">אימייל המארגן השותף להוספה</label>
-                            <input type="email" id="collab-target-email" placeholder="dana.israeli@example.com" required>
+                            <input type="email" id="collab-target-email" placeholder="dana.israeli@example.com"
+                                required>
                         </div>
                         <div class="form-group">
                             <label for="collab-role">הרשאת גישה</label>
@@ -760,8 +947,10 @@
             <p class="muted-text">שינוי אימייל או סיסמה מתבצע במסך ייעודי לאחר אימות קוד שנשלח למייל.</p>
 
             <div class="form-row">
-                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('email')">שינוי כתובת אימייל</button>
-                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('password')">שינוי סיסמה</button>
+                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('email')">שינוי
+                    כתובת אימייל</button>
+                <button type="button" class="btn btn-secondary full-width" onclick="openVerifyScreen('password')">שינוי
+                    סיסמה</button>
             </div>
 
             <hr class="divider">
@@ -772,11 +961,13 @@
                     <h4>מחיקת חשבון לצמיתות</h4>
                     <p class="muted-text small">מחיקת החשבון מערכת Evento (דורש אימות קוד שנשלח למייל).</p>
                 </div>
-                <button type="button" class="btn btn-danger btn-sm" onclick="openVerifyScreen('delete')">מחק חשבון</button>
+                <button type="button" class="btn btn-danger btn-sm" onclick="openVerifyScreen('delete')">מחק
+                    חשבון</button>
             </div>
 
             <div class="profile-logout-bar">
-                <button type="button" class="btn btn-outline profile-logout-btn" onclick="handleLogout()">התנתק מהחשבון</button>
+                <button type="button" class="btn btn-outline profile-logout-btn" onclick="handleLogout()">התנתק
+                    מהחשבון</button>
             </div>
         </section>
 
@@ -790,7 +981,8 @@
                     <strong>שליחת קוד אימות למייל</strong>
                     <p class="muted-text small">הקוד יישלח לכתובת האימייל הנוכחית של החשבון.</p>
                 </div>
-                <button type="button" class="btn btn-secondary" onclick="handleRequestCredentialCode()">שלח קוד למייל</button>
+                <button type="button" class="btn btn-secondary" onclick="handleRequestCredentialCode()">שלח קוד
+                    למייל</button>
             </div>
 
             <form id="verify-code-form" class="mt-16" onsubmit="handleVerifyCodeAndProceed(event)">
@@ -832,7 +1024,8 @@
             <form id="clean-password-form" onsubmit="handleSubmitNewPassword(event)">
                 <div class="form-group">
                     <label for="clean-new-password">סיסמה חדשה</label>
-                    <input type="password" id="clean-new-password" placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
+                    <input type="password" id="clean-new-password"
+                        placeholder="לפחות 8 תווים, אות גדולה, מספר ותו מיוחד" required>
                 </div>
                 <div class="form-group">
                     <label for="clean-confirm-password">אימות סיסמה חדשה</label>
@@ -858,18 +1051,21 @@
         </aside>
     </div>
 
-    <script src="/app.js?v=10"></script>
+    <script src="/app.js?v=13"></script>
 
     <!-- Floating bottom navigation dock (available across all logged-in screens, collapsible to the side) -->
     <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט מהיר"></div>
 
     <!-- Cute floating round AI assistant button inside an opened event -->
-    <button type="button" id="ai-fab-btn" class="ai-fab-btn hidden" onclick="focusAiAssistant()" aria-label="פתח עוזר AI">
-        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <button type="button" id="ai-fab-btn" class="ai-fab-btn hidden" onclick="focusAiAssistant()"
+        aria-label="פתח עוזר AI">
+        <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2.1"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"></path>
             <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"></path>
         </svg>
     </button>
 
 </body>
+
 </html>
