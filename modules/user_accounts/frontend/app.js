@@ -1596,6 +1596,38 @@ const PAYMENT_STATUS_LABELS = {
     fully_paid: "שולם במלואו",
 };
 let cachedVendors = [];
+const expandedVendorIds = new Set();
+const expandedGuestIds = new Set();
+
+function toggleVendorDetails(vendorId, event) {
+    if (event && event.target && event.target.closest("button, input, select, label, a")) {
+        return;
+    }
+    const row = document.querySelector(`#vendors-list .vendor-row[data-vendor-id="${vendorId}"]`);
+    if (!row) return;
+    const willExpand = !row.classList.contains("is-expanded");
+    row.classList.toggle("is-expanded", willExpand);
+    if (willExpand) {
+        expandedVendorIds.add(vendorId);
+    } else {
+        expandedVendorIds.delete(vendorId);
+    }
+}
+
+function toggleGuestDetails(guestId, event) {
+    if (event && event.target && event.target.closest("button, input, select, label, a")) {
+        return;
+    }
+    const row = document.querySelector(`#guests-list .vendor-row[data-guest-id="${guestId}"]`);
+    if (!row) return;
+    const willExpand = !row.classList.contains("is-expanded");
+    row.classList.toggle("is-expanded", willExpand);
+    if (willExpand) {
+        expandedGuestIds.add(guestId);
+    } else {
+        expandedGuestIds.delete(guestId);
+    }
+}
 
 function escapeHtml(value) {
     return String(value ?? "").replace(/[&<>"']/g, (ch) => ({
@@ -1649,10 +1681,17 @@ async function loadVendors() {
         const isSelected = Boolean(v.is_selected);
         const owes = v.balance_due > 0;
         const warn = urgent && isSelected && owes;
-        const contact = [v.phone, v.email].filter(Boolean).map(escapeHtml).join(" · ");
         const readOnly = isReadOnlyViewer();
+        const isExpanded = expandedVendorIds.has(v.vendor_id);
+        const detailLines = [];
+        if (v.phone) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">פלאפון:</span> <span dir="ltr">${escapeHtml(v.phone)}</span></div>`);
+        if (v.email) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">אימייל:</span> <span dir="ltr">${escapeHtml(v.email)}</span></div>`);
+        if (v.notes) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">הערות:</span> <span>${escapeHtml(v.notes)}</span></div>`);
+        const detailsHtml = detailLines.length > 0
+            ? detailLines.join("")
+            : `<div class="vendor-detail-line muted-text">לא הוזנו פרטי קשר או הערות.</div>`;
         return `
-        <div class="vendor-row ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"}" data-vendor-id="${v.vendor_id}">
+        <div class="vendor-row vendor-expandable ${warn ? "vendor-urgent" : ""} ${isSelected ? "vendor-is-selected" : "vendor-candidate"} ${isExpanded ? "is-expanded" : ""}" data-vendor-id="${v.vendor_id}" onclick="toggleVendorDetails('${v.vendor_id}', event)">
             <div class="vendor-main">
                 <label class="vendor-select-pill ${isSelected ? "is-selected" : ""}">
                     <input type="checkbox" class="vendor-select-checkbox" ${isSelected ? "checked" : ""} ${readOnly ? "disabled" : ""} onchange="toggleVendorSelected('${v.vendor_id}', this.checked, this)">
@@ -1660,8 +1699,6 @@ async function loadVendors() {
                 </label>
                 <span class="role-pill">${escapeHtml(VENDOR_CATEGORY_LABELS[v.category] || v.category)}</span>
                 <strong>${escapeHtml(v.name)}</strong>
-                ${contact ? `<span class="muted-text">${contact}</span>` : ""}
-                ${v.notes ? `<span class="muted-text vendor-notes">${escapeHtml(v.notes)}</span>` : ""}
                 ${warn ? `<span class="vendor-warning">⚠️ נותרו ${days} ימים לאירוע ויש יתרה פתוחה</span>` : ""}
             </div>
             <div class="vendor-money">
@@ -1677,6 +1714,9 @@ async function loadVendors() {
                 <button type="button" class="btn btn-outline btn-sm" onclick="openVendorForm('${v.vendor_id}')">ערוך</button>
                 <button type="button" class="btn btn-danger btn-sm" onclick="deleteVendor('${v.vendor_id}')">מחק</button>
             </div>`}
+            <div class="vendor-details-panel">
+                ${detailsHtml}
+            </div>
         </div>`;
     }).join("");
 }
@@ -1837,7 +1877,6 @@ async function loadGuests() {
         return;
     }
     container.innerHTML = cachedGuests.map((g) => {
-        const contact = [g.email, g.phone].filter(Boolean).map(escapeHtml).join(" · ");
         const maxLabel = g.max_guests !== null && g.max_guests !== undefined ? `עד ${g.max_guests}` : "ללא הגבלה";
         const maxAttr = g.max_guests !== null && g.max_guests !== undefined ? `max="${g.max_guests}"` : "";
         const attVal = g.attending_count ?? g.headcount ?? 0;
@@ -1846,13 +1885,19 @@ async function loadGuests() {
         const readOnly = isReadOnlyViewer();
         const disabledAttr = readOnly ? "disabled" : "";
         const safeName = escapeHtml(g.name);
+        const isExpanded = expandedGuestIds.has(g.guest_id);
+        const detailLines = [];
+        if (g.phone) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">פלאפון:</span> <span dir="ltr">${escapeHtml(g.phone)}</span></div>`);
+        if (g.email) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">אימייל:</span> <span dir="ltr">${escapeHtml(g.email)}</span></div>`);
+        if (g.dietary_notes) detailLines.push(`<div class="vendor-detail-line"><span class="vendor-detail-label">הערות:</span> <span>${escapeHtml(g.dietary_notes)}</span></div>`);
+        const detailsHtml = detailLines.length > 0
+            ? detailLines.join("")
+            : `<div class="vendor-detail-line muted-text">לא הוזנו פרטי קשר או הערות.</div>`;
         return `
-        <div class="vendor-row" data-guest-id="${g.guest_id}">
+        <div class="vendor-row vendor-expandable ${isExpanded ? "is-expanded" : ""}" data-guest-id="${g.guest_id}" onclick="toggleGuestDetails('${g.guest_id}', event)">
             <div class="vendor-main">
                 <span class="role-pill">${escapeHtml(RSVP_LABELS[g.rsvp_status] || g.rsvp_status)}</span>
                 <strong>${safeName}</strong>
-                <span class="muted-text">${contact}</span>
-                ${g.dietary_notes ? `<span class="muted-text vendor-notes icon-inline">${UI_ICONS.dietary} ${escapeHtml(g.dietary_notes)}</span>` : ""}
             </div>
             <div class="vendor-money guest-split-controls">
                 <span class="guest-quota-badge">מכסה: <strong>${maxLabel}</strong></span>
@@ -1890,6 +1935,9 @@ async function loadGuests() {
                     <button type="button" class="btn btn-outline btn-sm" onclick="openGuestForm('${g.guest_id}')">ערוך</button>
                     <button type="button" class="btn btn-danger btn-sm" onclick="deleteGuest('${g.guest_id}')">מחק</button>
                 </div>`}
+            </div>
+            <div class="vendor-details-panel">
+                ${detailsHtml}
             </div>
         </div>`;
     }).join("");
