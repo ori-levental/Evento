@@ -854,6 +854,8 @@ def create_request_handler(ctx: UserAccountsAppContext):
             if not os.path.isfile(full_path):
                 self.send_error(HTTPStatus.NOT_FOUND, "File not found")
                 return
+            is_binary_image = content_type.startswith("image/") and "svg" not in content_type
+            cache_header = "public, max-age=86400" if (is_binary_image or rel_path == "favicon.svg") else "no-cache"
             st = os.stat(full_path)
             sig = (st.st_mtime, st.st_size)
             etag = f'"{int(st.st_mtime_ns)}-{st.st_size}"'
@@ -861,7 +863,7 @@ def create_request_handler(ctx: UserAccountsAppContext):
             if if_none_match == etag:
                 self.send_response(HTTPStatus.NOT_MODIFIED)
                 self.send_header("ETag", etag)
-                self.send_header("Cache-Control", "no-cache")
+                self.send_header("Cache-Control", cache_header)
                 self.send_header("Content-Length", "0")
                 self.end_headers()
                 return
@@ -872,14 +874,18 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 else:
                     with open(full_path, "rb") as f:
                         raw = f.read()
-                    compressed = gzip.compress(raw, compresslevel=5) if len(raw) > 1024 else b""
+                    compressed = (
+                        gzip.compress(raw, compresslevel=5)
+                        if (not is_binary_image and len(raw) > 1024)
+                        else b""
+                    )
                     static_cache[rel_path] = (sig, raw, compressed)
             use_gzip = bool(compressed) and self._accepts_gzip()
             body_bytes = compressed if use_gzip else raw
             self.send_response(HTTPStatus.OK)
             self.send_header("Content-Type", content_type)
             self.send_header("ETag", etag)
-            self.send_header("Cache-Control", "no-cache")
+            self.send_header("Cache-Control", cache_header)
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
