@@ -2,9 +2,10 @@
 Persistence layer for Event Task Management (in-memory + dedicated SQLite evento_tasks.db).
 """
 
+from contextlib import contextmanager
 import sqlite3
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Dict, Iterator, List, Optional
 
 from .models import EventTask
 
@@ -48,10 +49,15 @@ class SQLiteTaskRepository(TaskRepository):
         self.db_path = db_path
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    @contextmanager
+    def _connect(self) -> Iterator[sqlite3.Connection]:
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
-        return conn
+        try:
+            with conn:
+                yield conn
+        finally:
+            conn.close()
 
     def _init_schema(self) -> None:
         with self._connect() as conn:
@@ -91,30 +97,26 @@ class SQLiteTaskRepository(TaskRepository):
         )
 
     def save_task(self, task: EventTask) -> EventTask:
-        conn = self._connect()
-        try:
-            with conn:
-                conn.execute(
-                    """
-                    INSERT OR REPLACE INTO event_tasks (
-                        task_id, event_id, created_by, title, due_date, priority, status, notes, created_at, updated_at
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        task.task_id,
-                        task.event_id,
-                        task.created_by,
-                        task.title,
-                        task.due_date,
-                        task.priority,
-                        task.status,
-                        task.notes,
-                        task.created_at.isoformat(),
-                        task.updated_at.isoformat(),
-                    ),
-                )
-        finally:
-            conn.close()
+        with self._connect() as conn:
+            conn.execute(
+                """
+                INSERT OR REPLACE INTO event_tasks (
+                    task_id, event_id, created_by, title, due_date, priority, status, notes, created_at, updated_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    task.task_id,
+                    task.event_id,
+                    task.created_by,
+                    task.title,
+                    task.due_date,
+                    task.priority,
+                    task.status,
+                    task.notes,
+                    task.created_at.isoformat(),
+                    task.updated_at.isoformat(),
+                ),
+            )
         return task
 
     def get_by_id(self, task_id: str) -> Optional[EventTask]:
