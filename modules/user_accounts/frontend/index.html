@@ -6,7 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Evento – ניהול אירועים, שיתוף מארגנים וניהול חשבון</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-    <link rel="stylesheet" href="/styles.css?v=15">
+    <link rel="stylesheet" href="/styles.css?v=16">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link
@@ -1062,7 +1062,7 @@
         </aside>
     </div>
 
-    <script src="/app.js?v=15"></script>
+    <script src="/app.js?v=16"></script>
 
     <!-- Floating bottom navigation dock (available across all logged-in screens, collapsible to the side) -->
     <div id="event-dock" class="event-dock hidden" role="navigation" aria-label="ניווט מהיר"></div>
@@ -1085,6 +1085,23 @@
         <div class="confirm-modal-actions">
             <button type="button" id="confirm-modal-ok" class="btn btn-primary" onclick="closeConfirmModal(true)">אישור</button>
             <button type="button" id="confirm-modal-cancel" class="btn btn-outline" onclick="closeConfirmModal(false)">ביטול</button>
+        </div>
+    </div>
+
+    <!-- Profile Photo Circular Crop Preview Modal -->
+    <div id="profile-photo-modal" class="confirm-modal profile-photo-modal hidden" role="dialog" aria-modal="true" aria-labelledby="profile-photo-modal-title">
+        <h3 id="profile-photo-modal-title">תצוגה מקדימה של תמונת הפרופיל</h3>
+        <p class="muted-text small">גרור את התמונה או שנה זום — העיגול המסומן הוא מה שיופיע בפועל.</p>
+        <div class="profile-crop-stage">
+            <canvas id="profile-crop-canvas" width="240" height="240"></canvas>
+        </div>
+        <div class="profile-crop-zoom-row">
+            <label for="profile-crop-zoom" class="muted-text small">זום</label>
+            <input type="range" id="profile-crop-zoom" min="1" max="3" step="0.02" value="1" oninput="updateProfilePhotoZoom(this.value)">
+        </div>
+        <div class="confirm-modal-actions">
+            <button type="button" class="btn btn-primary" onclick="confirmProfilePhotoCrop()">שמור תמונה</button>
+            <button type="button" class="btn btn-outline" onclick="closeProfilePhotoModal()">ביטול</button>
         </div>
     </div>
 

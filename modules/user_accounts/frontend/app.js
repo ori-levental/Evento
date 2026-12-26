@@ -283,7 +283,8 @@ function _syncModalBackdrop() {
     const themeOpen = Boolean(document.getElementById("event-theme-picker") && !document.getElementById("event-theme-picker").classList.contains("hidden"));
     const editModalOpen = Boolean(document.getElementById("event-form-view") && document.getElementById("event-form-view").classList.contains("is-modal-overlay") && !document.getElementById("event-form-view").classList.contains("hidden"));
     const confirmOpen = Boolean(document.getElementById("confirm-modal") && !document.getElementById("confirm-modal").classList.contains("hidden"));
-    const anyOpen = themeOpen || editModalOpen || confirmOpen;
+    const photoModalOpen = Boolean(document.getElementById("profile-photo-modal") && !document.getElementById("profile-photo-modal").classList.contains("hidden"));
+    const anyOpen = themeOpen || editModalOpen || confirmOpen || photoModalOpen;
     if (backdrop) backdrop.classList.toggle("hidden", !anyOpen);
     document.body.classList.toggle("modal-open", anyOpen);
 }
@@ -749,6 +750,149 @@ function _renderUserAvatars(user) {
     }
 }
 
+const _profileCropState = {
+    img: null,
+    zoom: 1,
+    offsetX: 0,
+    offsetY: 0,
+    dragging: false,
+    lastX: 0,
+    lastY: 0,
+    circleDiameter: 200,
+    canvasSize: 240,
+    bound: false,
+};
+
+function _clampProfileCropOffsets() {
+    const st = _profileCropState;
+    if (!st.img) return;
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom;
+    const drawH = st.img.height * baseScale * st.zoom;
+    const maxX = Math.max(0, (drawW - st.circleDiameter) / 2);
+    const maxY = Math.max(0, (drawH - st.circleDiameter) / 2);
+    st.offsetX = Math.max(-maxX, Math.min(maxX, st.offsetX));
+    st.offsetY = Math.max(-maxY, Math.min(maxY, st.offsetY));
+}
+
+function _drawProfileCropPreview() {
+    const canvas = document.getElementById("profile-crop-canvas");
+    const st = _profileCropState;
+    if (!canvas || !st.img) return;
+    _clampProfileCropOffsets();
+    const ctx = canvas.getContext("2d");
+    const size = st.canvasSize;
+    const r = st.circleDiameter / 2;
+    const cx = size / 2;
+    const cy = size / 2;
+
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom;
+    const drawH = st.img.height * baseScale * st.zoom;
+    const dx = cx - drawW / 2 + st.offsetX;
+    const dy = cy - drawH / 2 + st.offsetY;
+
+    ctx.clearRect(0, 0, size, size);
+    ctx.drawImage(st.img, dx, dy, drawW, drawH);
+
+    // Dim area outside the circular avatar region
+    ctx.save();
+    ctx.fillStyle = "rgba(15, 22, 38, 0.58)";
+    ctx.beginPath();
+    ctx.rect(0, 0, size, size);
+    ctx.arc(cx, cy, r, 0, Math.PI * 2, true);
+    ctx.fill("evenodd");
+
+    // Crisp white circle outline showing the exact final avatar crop
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+}
+
+function _bindProfileCropEvents() {
+    if (_profileCropState.bound) return;
+    const canvas = document.getElementById("profile-crop-canvas");
+    if (!canvas) return;
+    _profileCropState.bound = true;
+
+    canvas.addEventListener("pointerdown", (e) => {
+        _profileCropState.dragging = true;
+        _profileCropState.lastX = e.clientX;
+        _profileCropState.lastY = e.clientY;
+        if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    });
+    canvas.addEventListener("pointermove", (e) => {
+        if (!_profileCropState.dragging) return;
+        _profileCropState.offsetX += e.clientX - _profileCropState.lastX;
+        _profileCropState.offsetY += e.clientY - _profileCropState.lastY;
+        _profileCropState.lastX = e.clientX;
+        _profileCropState.lastY = e.clientY;
+        _drawProfileCropPreview();
+    });
+    const stopDrag = () => {
+        _profileCropState.dragging = false;
+    };
+    canvas.addEventListener("pointerup", stopDrag);
+    canvas.addEventListener("pointercancel", stopDrag);
+}
+
+function openProfilePhotoModal(img) {
+    const modal = document.getElementById("profile-photo-modal");
+    const zoomInput = document.getElementById("profile-crop-zoom");
+    if (!modal) return;
+    _profileCropState.img = img;
+    _profileCropState.zoom = 1;
+    _profileCropState.offsetX = 0;
+    _profileCropState.offsetY = 0;
+    if (zoomInput) zoomInput.value = "1";
+    _bindProfileCropEvents();
+    modal.classList.remove("hidden");
+    _syncModalBackdrop();
+    _drawProfileCropPreview();
+}
+
+function closeProfilePhotoModal() {
+    const modal = document.getElementById("profile-photo-modal");
+    if (modal) modal.classList.add("hidden");
+    _profileCropState.img = null;
+    _syncModalBackdrop();
+}
+
+function updateProfilePhotoZoom(val) {
+    _profileCropState.zoom = Math.max(1, Math.min(3, parseFloat(val) || 1));
+    _drawProfileCropPreview();
+}
+
+function confirmProfilePhotoCrop() {
+    const st = _profileCropState;
+    if (!st.img) return;
+    _clampProfileCropOffsets();
+
+    const outSize = 256;
+    const outCanvas = document.createElement("canvas");
+    outCanvas.width = outSize;
+    outCanvas.height = outSize;
+    const ctx = outCanvas.getContext("2d");
+
+    const ratio = outSize / st.circleDiameter;
+    const baseScale = st.circleDiameter / Math.min(st.img.width, st.img.height);
+    const drawW = st.img.width * baseScale * st.zoom * ratio;
+    const drawH = st.img.height * baseScale * st.zoom * ratio;
+    const dx = outSize / 2 - drawW / 2 + st.offsetX * ratio;
+    const dy = outSize / 2 - drawH / 2 + st.offsetY * ratio;
+
+    ctx.drawImage(st.img, dx, dy, drawW, drawH);
+    const dataUrl = outCanvas.toDataURL("image/jpeg", 0.86);
+    if (_saveProfilePhoto(dataUrl)) {
+        _renderUserAvatars(currentUser);
+        closeProfilePhotoModal();
+        showAlert("תמונת הפרופיל עודכנה (נשמרה מקומית בלבד).", "success");
+    }
+}
+
 function handleProfilePhotoUpload(event) {
     const input = event && event.target;
     const file = input && input.files && input.files[0];
@@ -762,22 +906,7 @@ function handleProfilePhotoUpload(event) {
     const reader = new FileReader();
     reader.onload = () => {
         const img = new Image();
-        img.onload = () => {
-            const size = 256;
-            const canvas = document.createElement("canvas");
-            canvas.width = size;
-            canvas.height = size;
-            const ctx = canvas.getContext("2d");
-            const side = Math.min(img.width, img.height);
-            const sx = (img.width - side) / 2;
-            const sy = (img.height - side) / 2;
-            ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
-            if (_saveProfilePhoto(dataUrl)) {
-                _renderUserAvatars(currentUser);
-                showAlert("תמונת הפרופיל עודכנה (נשמרה מקומית בלבד).", "success");
-            }
-        };
+        img.onload = () => openProfilePhotoModal(img);
         img.onerror = () => showAlert("לא ניתן היה לקרוא את קובץ התמונה.", "error");
         img.src = reader.result;
     };
@@ -3033,6 +3162,11 @@ document.addEventListener("click", (e) => {
 });
 document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+        const photoModal = document.getElementById("profile-photo-modal");
+        if (photoModal && !photoModal.classList.contains("hidden")) {
+            closeProfilePhotoModal();
+            return;
+        }
         const confirmModal = document.getElementById("confirm-modal");
         if (confirmModal && !confirmModal.classList.contains("hidden")) {
             closeConfirmModal(false);
