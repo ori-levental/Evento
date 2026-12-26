@@ -959,11 +959,15 @@ body:not(.auth-active) .brand-header {
     background: rgba(18, 24, 43, 0.14);
     flex-shrink: 0;
 }
-#guests-list .vendor-row {
+#guests-list .vendor-row,
+#vendors-list .vendor-row,
+#tasks-list .vendor-row {
     border: 1.5px solid rgba(11, 44, 153, 0.14);
     box-shadow: 0 10px 24px -20px rgba(18, 24, 43, 0.24);
 }
-#guests-list .vendor-row:hover {
+#guests-list .vendor-row:hover,
+#vendors-list .vendor-row:hover,
+#tasks-list .vendor-row:hover {
     border-color: rgba(11, 44, 153, 0.32);
 }
 

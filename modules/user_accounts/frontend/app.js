@@ -2482,7 +2482,9 @@ async function loadTasks() {
     cachedTasks = data.tasks || [];
     const s = data.summary;
     document.getElementById("ts-total").textContent = s.total_tasks;
-    document.getElementById("ts-todo").textContent = s.todo + s.in_progress;
+    document.getElementById("ts-todo").textContent = s.todo;
+    const inProgEl = document.getElementById("ts-in-progress");
+    if (inProgEl) inProgEl.textContent = s.in_progress;
     document.getElementById("ts-done").textContent = s.done;
     document.getElementById("ts-pct").textContent = `${s.completion_pct}%`;
 
