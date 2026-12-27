@@ -100,12 +100,12 @@ def handle_api_request(
 
         if method == "POST" and path == "/api/events/update":
             raw_attendees = body.get("expected_attendees")
-            attendees_int = None
+            updated_attendees: Optional[int] = None
             if raw_attendees is not None and str(raw_attendees).strip() != "":
                 try:
-                    attendees_int = int(raw_attendees)
+                    updated_attendees = int(raw_attendees)
                 except (ValueError, TypeError):
-                    attendees_int = 0
+                    updated_attendees = 0
 
             event = ctx.service.update_event(
                 event_id=body.get("event_id", ""),
@@ -113,7 +113,7 @@ def handle_api_request(
                 name=body.get("name"),
                 event_type=body.get("event_type"),
                 event_date=body.get("event_date"),
-                expected_attendees=attendees_int,
+                expected_attendees=updated_attendees,
             )
             return HTTPStatus.OK, {
                 "ok": True,
