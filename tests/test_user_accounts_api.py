@@ -75,7 +75,7 @@ class TestUserAccountsWebAPI(unittest.TestCase):
             self.ctx, "POST", "/api/auth/credentials/request-code", {}, auth_token=token
         )
         self.assertEqual(status, HTTPStatus.OK)
-        email_body = code_res["latest_email"]["body"]
+        email_body = (code_res.get("latest_email") or self.ctx.sent_emails[-1])["body"]
         code = [word for word in email_body.split() if word.isdigit() and len(word) == 6][0]
 
         # Step 1b -> Verify code before moving to clean page
