@@ -1,6 +1,6 @@
 # Evento – AI-Assisted Event Planning & Management Platform
 
-[![CI](https://github.com/ori-levental/Enento/actions/workflows/ci.yml/badge.svg)](https://github.com/ori-levental/Enento/actions/workflows/ci.yml)
+[![CI](https://github.com/ori-levental/Evento/actions/workflows/ci.yml/badge.svg)](https://github.com/ori-levental/Evento/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat&logo=docker&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Database-Supabase%20%2F%20SQLite-3ECF8E?style=flat&logo=supabase&logoColor=white)
@@ -77,35 +77,43 @@ The platform enforces **Zero Backend Coupling**: none of the 7 domain modules im
 * **Cloud Database:** Supabase (PostgreSQL via PostgREST HTTPS API) / Local SQLite fallback
 * **AI Engine:** Google Gemini REST API (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) + offline Context-Aware Rule Engine
 * **Containerization & CI:** Docker, Docker Compose, GitHub Actions, GitGuardian
-* **Testing:** `unittest` (62 Unit & API tests) + Playwright (10 System / Integration E2E browser tests)
+* **Testing:** `unittest` (70 Unit, API & Security tests) + `ruff` lint + Playwright (10 System / Integration E2E browser tests)
 
 ---
 
 ## Project Structure
 ```text
-Enento/
+Evento/
+├── gateway/
+│   └── server.py                  # Unified HTTP API Gateway & Auth/RBAC enforcement
+├── frontend/
+│   ├── index.html                 # RTL SPA entry point
+│   ├── css/                       # Modular stylesheets (base, components, layout, themes)
+│   ├── js/                        # 9 domain-focused JS modules (auth, events, vendors, ...)
+│   └── assets/themes/             # 50 curated royalty-free event theme images
 ├── docker/
 │   ├── backend/Dockerfile         # Python 3.12 API server image (zero pip deps)
-│   ├── frontend/                  # Nginx reverse-proxy + SPA static files
+│   ├── frontend/                  # Nginx reverse-proxy + security headers + SPA
 │   └── e2e/Dockerfile             # Playwright Python image for Stage 5 E2E suite
 ├── docs/
+│   ├── ARCHITECTURE.md            # System diagram, ADRs & scaling trade-offs
 │   ├── azure_devops_backlog_ori.md
-│   └── supabase_schema.sql        # One-click PostgreSQL schema + service_role GRANTs
+│   └── supabase_schema.sql        # One-click PostgreSQL schema + RLS + service_role GRANTs
 ├── modules/
-│   ├── user_accounts/             # Module 1 + Unified Gateway & SPA Frontend
-│   ├── event_management/          # Module 2 – Multi-event CRUD
+│   ├── user_accounts/             # Module 1 – Auth, PBKDF2, Sessions & Profile
+│   ├── event_management/          # Module 2 – Multi-event CRUD & Public Join Token
 │   ├── event_collaboration/       # Module 3 – Team sharing & roles
-│   ├── vendor_management/         # Module 4 – Vendors & payment summary
+│   ├── vendor_management/         # Module 4 – Vendors, quotes & payment summary
 │   ├── ai_assistant/              # Module 5 – Gemini AI, Guardrails & Rate Limit
-│   ├── guest_management/          # Module 6 – Guests & Public RSVP Portal
+│   ├── guest_management/          # Module 6 – Guests, XLSX/CSV Import & Public RSVP Portal
 │   ├── task_management/           # Module 7 – Event tasks & completion tracking
 │   └── supabase_db/               # Cloud DB PostgREST client & 7 repo adapters
 ├── tests/
-│   ├── test_*.py                  # 62 automated Unit & API tests (zero network)
+│   ├── test_*.py                  # 70 automated Unit, API & Security tests (zero network)
 │   └── e2e/                       # 10 Stage 5 Playwright E2E tests + runner
 │       ├── test_01_*.py .. test_10_*.py
 │       └── run_all_e2e_tests.py
-├── .github/workflows/ci.yml       # Automated Unit, API, Docker & Playwright CI
+├── .github/workflows/ci.yml       # Automated ruff, Unit/API, Docker & Playwright CI
 ├── docker-compose.yml             # frontend, backend, tests & e2e profiles
 ├── .env.example                   # Environment template (never commit .env)
 └── README.md
@@ -122,8 +130,8 @@ Enento/
 ### Running the Project with Docker Compose (Recommended)
 1. Clone the repository:
    ```sh
-   git clone https://github.com/ori-levental/Enento.git
-   cd Enento
+   git clone https://github.com/ori-levental/Evento.git
+   cd Evento
    ```
 2. Create your local `.env` file from the template (kept out of Git via `.gitignore`):
    ```powershell
