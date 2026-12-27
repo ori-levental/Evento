@@ -241,9 +241,7 @@ Test suites included:
 **Daniel Bar**
 * GitHub: [@danielbarsh](https://github.com/danielbarsh)
 
-**Shmuel Zagah**
+**Shmuel Zaga**
 * GitHub: [@shmuelZagah](https://github.com/shmuelZagah)
 
-**Alon Greenstein**  
-**Daniel Bar**  
-**Shmuel Zaga**
+**Alon Greenstein**
