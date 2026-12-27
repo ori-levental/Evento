@@ -966,10 +966,12 @@ def create_request_handler(ctx: UserAccountsAppContext):
                 self._serve_static("index.html", "text/html; charset=utf-8")
             elif path.startswith("/css/") and ".." not in path and path.endswith(".css"):
                 self._serve_static(path.lstrip("/"), "text/css; charset=utf-8")
+            elif path.startswith("/js/") and ".." not in path and path.endswith(".js"):
+                self._serve_static(path.lstrip("/"), "application/javascript; charset=utf-8")
             elif path == "/styles.css":
                 self._serve_static("css/base.css", "text/css; charset=utf-8")
             elif path == "/app.js":
-                self._serve_static("app.js", "application/javascript; charset=utf-8")
+                self._serve_static("js/theme.js", "application/javascript; charset=utf-8")
             elif path in ("/favicon.svg", "/favicon.ico"):
                 self._serve_static("favicon.svg", "image/svg+xml")
             elif path.startswith("/assets/themes/") and ".." not in path:
