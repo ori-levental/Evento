@@ -96,7 +96,7 @@ class GeminiRestClient:
 
     @staticmethod
     def _get_pooled_connection(host: str, port: Optional[int], timeout: float) -> http.client.HTTPSConnection:
-        pool: Dict[Tuple[str, Optional[int]], http.client.HTTPSConnection] = getattr(_GEMINI_THREAD_LOCAL, "conns", None)
+        pool: Optional[Dict[Tuple[str, Optional[int]], http.client.HTTPSConnection]] = getattr(_GEMINI_THREAD_LOCAL, "conns", None)
         if pool is None:
             pool = {}
             _GEMINI_THREAD_LOCAL.conns = pool
@@ -156,7 +156,7 @@ class GeminiRestClient:
                 last_err = exc
                 if attempt == 0:
                     continue
-        raise urllib_error.URLError(last_err)
+        raise urllib_error.URLError(last_err if last_err is not None else "Gemini request failed")
 
     @staticmethod
     def _build_valid_contents(history: List[ChatMessage], prompt: str) -> List[Dict[str, Any]]:
