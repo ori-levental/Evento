@@ -5,6 +5,7 @@ Stores first_name, last_name, email, one-way password hash/salt, reset codes, an
 """
 
 import sqlite3
+import threading
 from datetime import datetime
 from typing import Dict, Optional
 
@@ -73,10 +74,13 @@ class SQLiteUserRepository(UserRepository):
     def __init__(self, db_path: str = ":memory:") -> None:
         super().__init__()
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._lock = threading.RLock()
+        if db_path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode=WAL")
         self._create_tables()
 
     def _create_tables(self) -> None:
-        with self.conn:
+        with self._lock, self.conn:
             # Auto-migrate if an older schema with a legacy 'username' column exists
             cur = self.conn.execute("PRAGMA table_info(users)")
             existing_cols = [col[1] for col in cur.fetchall()]
@@ -146,7 +150,7 @@ class SQLiteUserRepository(UserRepository):
             )
 
     def save_user(self, user: User) -> User:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 INSERT OR REPLACE INTO users (
@@ -178,23 +182,25 @@ class SQLiteUserRepository(UserRepository):
         )
 
     def get_by_email(self, email: str) -> Optional[User]:
-        cur = self.conn.execute(
-            "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
-            (email.strip(),),
-        )
-        row = cur.fetchone()
-        return self._row_to_user(row) if row else None
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT * FROM users WHERE LOWER(email) = LOWER(?)",
+                (email.strip(),),
+            )
+            row = cur.fetchone()
+            return self._row_to_user(row) if row else None
 
     def get_by_id(self, user_id: str) -> Optional[User]:
-        cur = self.conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
-        row = cur.fetchone()
-        return self._row_to_user(row) if row else None
+        with self._lock:
+            cur = self.conn.execute("SELECT * FROM users WHERE user_id = ?", (user_id,))
+            row = cur.fetchone()
+            return self._row_to_user(row) if row else None
 
     def delete_user(self, user_id: str) -> bool:
-        user = self.get_by_id(user_id)
-        if user is None:
-            return False
-        with self.conn:
+        with self._lock, self.conn:
+            user = self.get_by_id(user_id)
+            if user is None:
+                return False
             self.conn.execute(
                 "DELETE FROM password_reset_codes WHERE LOWER(email) = LOWER(?)",
                 (user.email,),
@@ -207,7 +213,7 @@ class SQLiteUserRepository(UserRepository):
             return cur.rowcount > 0
 
     def save_reset_code(self, reset_code: PasswordResetCode) -> None:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 INSERT OR REPLACE INTO password_reset_codes (
@@ -225,25 +231,26 @@ class SQLiteUserRepository(UserRepository):
             )
 
     def get_reset_code(self, email: str) -> Optional[PasswordResetCode]:
-        cur = self.conn.execute(
-            "SELECT email, code_hash, code_salt, expires_at, used, created_at "
-            "FROM password_reset_codes WHERE LOWER(email) = LOWER(?)",
-            (email.strip(),),
-        )
-        row = cur.fetchone()
-        if not row:
-            return None
-        return PasswordResetCode(
-            email=row[0],
-            code_hash=row[1],
-            code_salt=row[2],
-            expires_at=datetime.fromisoformat(row[3]),
-            used=bool(row[4]),
-            created_at=datetime.fromisoformat(row[5]),
-        )
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT email, code_hash, code_salt, expires_at, used, created_at "
+                "FROM password_reset_codes WHERE LOWER(email) = LOWER(?)",
+                (email.strip(),),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return PasswordResetCode(
+                email=row[0],
+                code_hash=row[1],
+                code_salt=row[2],
+                expires_at=datetime.fromisoformat(row[3]),
+                used=bool(row[4]),
+                created_at=datetime.fromisoformat(row[5]),
+            )
 
     def save_session(self, session: UserSession) -> UserSession:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 INSERT OR REPLACE INTO user_sessions (
@@ -261,24 +268,25 @@ class SQLiteUserRepository(UserRepository):
         return session
 
     def get_session(self, session_token: str) -> Optional[UserSession]:
-        cur = self.conn.execute(
-            "SELECT session_token, user_id, expires_at, is_active, created_at "
-            "FROM user_sessions WHERE session_token = ?",
-            (session_token,),
-        )
-        row = cur.fetchone()
-        if not row:
-            return None
-        return UserSession(
-            session_token=row[0],
-            user_id=row[1],
-            expires_at=datetime.fromisoformat(row[2]),
-            is_active=bool(row[3]),
-            created_at=datetime.fromisoformat(row[4]),
-        )
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT session_token, user_id, expires_at, is_active, created_at "
+                "FROM user_sessions WHERE session_token = ?",
+                (session_token,),
+            )
+            row = cur.fetchone()
+            if not row:
+                return None
+            return UserSession(
+                session_token=row[0],
+                user_id=row[1],
+                expires_at=datetime.fromisoformat(row[2]),
+                is_active=bool(row[3]),
+                created_at=datetime.fromisoformat(row[4]),
+            )
 
     def invalidate_user_sessions(self, user_id: str) -> None:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 "UPDATE user_sessions SET is_active = 0 WHERE user_id = ?",
                 (user_id,),

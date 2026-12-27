@@ -52,7 +52,9 @@ class SQLiteVendorRepository(VendorRepository):
     def __init__(self, db_path: str = ":memory:") -> None:
         super().__init__()
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
-        self._lock = threading.Lock()
+        self._lock = threading.RLock()
+        if db_path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode=WAL")
         self._create_tables()
 
     def _create_tables(self) -> None:
@@ -112,10 +114,11 @@ class SQLiteVendorRepository(VendorRepository):
         )
 
     def get_by_id(self, vendor_id: str) -> Optional[Vendor]:
-        row = self.conn.execute(
-            f"SELECT {self.COLUMNS} FROM vendors WHERE vendor_id = ?", (vendor_id,)
-        ).fetchone()
-        return self._row_to_vendor(row) if row else None
+        with self._lock:
+            row = self.conn.execute(
+                f"SELECT {self.COLUMNS} FROM vendors WHERE vendor_id = ?", (vendor_id,)
+            ).fetchone()
+            return self._row_to_vendor(row) if row else None
 
     def list_by_event(self, event_id: str, category: Optional[str] = None) -> List[Vendor]:
         sql = f"SELECT {self.COLUMNS} FROM vendors WHERE event_id = ?"
@@ -124,7 +127,8 @@ class SQLiteVendorRepository(VendorRepository):
             sql += " AND category = ?"
             params += (category,)
         sql += " ORDER BY category ASC, name COLLATE NOCASE ASC"
-        return [self._row_to_vendor(r) for r in self.conn.execute(sql, params).fetchall()]
+        with self._lock:
+            return [self._row_to_vendor(r) for r in self.conn.execute(sql, params).fetchall()]
 
     def delete_vendor(self, vendor_id: str) -> bool:
         with self._lock, self.conn:
