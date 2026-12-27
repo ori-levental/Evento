@@ -1,5 +1,6 @@
 # Evento – AI-Assisted Event Planning & Management Platform
 
+[![CI](https://github.com/ori-levental/Enento/actions/workflows/ci.yml/badge.svg)](https://github.com/ori-levental/Enento/actions/workflows/ci.yml)
 ![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=flat&logo=python&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?style=flat&logo=docker&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Database-Supabase%20%2F%20SQLite-3ECF8E?style=flat&logo=supabase&logoColor=white)
@@ -10,7 +11,7 @@
 ## Overview
 **Evento** is a full-stack, Hebrew-first (RTL) web platform for event organizers to plan and manage private events from a single unified workspace—covering user accounts, multi-event management, co-organizer collaboration, vendor & budget tracking, guest lists with a public RSVP portal, event tasks, and a context-aware AI planning assistant.
 
-**Project Context:** Built as a Software Engineering team project following Agile/Scrum practices (Azure DevOps Boards + GitHub CI/CD), emphasizing strict backend modularity (**Zero Backend Coupling**), zero external Python runtime dependencies, cloud database abstraction, and automated Unit, API, and Playwright E2E testing inside Docker.
+**Project Context:** Built as a Software Engineering team project following Agile/Scrum practices (Azure DevOps Boards + GitHub CI/CD), emphasizing strict backend modularity (**Zero Backend Coupling**), zero external Python runtime dependencies, cloud database abstraction, and automated Unit, API, Security, and Playwright E2E testing inside Docker. See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for architecture diagrams, ADRs, and production scaling trade-offs.
 
 ---
 
