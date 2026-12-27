@@ -126,6 +126,20 @@ CREATE TABLE IF NOT EXISTS event_tasks (
 );
 CREATE INDEX IF NOT EXISTS idx_tasks_event ON event_tasks (event_id);
 
+-- Enable Row Level Security (RLS) on all tables so direct anon/authenticated PostgREST access is blocked.
+-- The Evento Python backend connects with service_role, which bypasses RLS safely.
+ALTER TABLE users ENABLE ROW LEVEL SECURITY;
+ALTER TABLE password_reset_codes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE user_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE event_collaborators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE vendors ENABLE ROW LEVEL SECURITY;
+ALTER TABLE ai_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE guests ENABLE ROW LEVEL SECURITY;
+ALTER TABLE event_tasks ENABLE ROW LEVEL SECURITY;
+
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, authenticated;
+
 -- Grant full access on all public tables to the backend service_role
 GRANT USAGE ON SCHEMA public TO service_role;
 GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO service_role;
