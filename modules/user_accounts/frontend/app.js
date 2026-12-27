@@ -611,6 +611,84 @@ function toggleFloatingDockCollapsed() {
     renderFloatingDock(currentActiveViewId);
 }
 
+let _isHandlingHistoryNav = false;
+
+function _syncBrowserRoute(hashPath, { replace = false } = {}) {
+    if (_isHandlingHistoryNav) return;
+    if (window.location.search && (window.location.search.includes("rsvp=") || window.location.search.includes("join="))) {
+        return;
+    }
+    const targetHash = hashPath.startsWith("#") ? hashPath : `#${hashPath}`;
+    if (window.location.hash === targetHash) return;
+    try {
+        if (replace) {
+            history.replaceState(null, "", targetHash);
+        } else {
+            history.pushState(null, "", targetHash);
+        }
+    } catch (e) {
+        // Ignore history API restrictions
+    }
+}
+
+async function _applyRouteFromHash(rawHash = window.location.hash) {
+    if (!currentUser || !sessionToken) return false;
+    const cleaned = String(rawHash || "").replace(/^#\/?/, "").trim();
+    if (!cleaned || cleaned === "events") {
+        _isHandlingHistoryNav = true;
+        try {
+            showEventsDashboard();
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    if (cleaned === "profile") {
+        _isHandlingHistoryNav = true;
+        try {
+            showProfileView(currentUser);
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    if (cleaned === "event/new") {
+        _isHandlingHistoryNav = true;
+        try {
+            openCreateEventForm();
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    const evMatch = cleaned.match(/^event\/([^/]+)(?:\/([^/]+))?$/);
+    if (evMatch) {
+        const eventId = decodeURIComponent(evMatch[1]);
+        const tab = evMatch[2] || "vendors";
+        _isHandlingHistoryNav = true;
+        try {
+            if (currentActiveViewId === "event-overview-view" && currentOverviewEvent && currentOverviewEvent.event_id === eventId) {
+                switchEventTab(tab);
+            } else {
+                const ok = await openOverview(eventId, tab);
+                if (!ok) {
+                    showEventsDashboard();
+                    history.replaceState(null, "", "#/events");
+                }
+            }
+        } finally {
+            _isHandlingHistoryNav = false;
+        }
+        return true;
+    }
+    return false;
+}
+
+window.addEventListener("popstate", () => {
+    if (!currentUser || !sessionToken) return;
+    _applyRouteFromHash(window.location.hash);
+});
+
 const loadedEventTabs = new Set();
 
 function _loadEventTabData(tabName) {
@@ -635,6 +713,9 @@ function switchEventTab(tabName) {
         if (el) el.classList.toggle("hidden", key !== validTab);
     });
     renderFloatingDock(currentActiveViewId);
+    if (currentOverviewEvent) {
+        _syncBrowserRoute(`#/event/${encodeURIComponent(currentOverviewEvent.event_id)}/${validTab}`);
+    }
     if (currentOverviewEvent && !loadedEventTabs.has(validTab)) {
         _loadEventTabData(validTab);
     }
@@ -995,6 +1076,13 @@ function showAuthView() {
     hideAlert();
     setNavbarVisible(false);
     showOnlyView("auth-view");
+    if (window.location.hash && !(window.location.search && (window.location.search.includes("rsvp=") || window.location.search.includes("join=")))) {
+        try {
+            history.replaceState(null, "", window.location.pathname + window.location.search);
+        } catch (e) {
+            // Ignore history API restrictions
+        }
+    }
 }
 
 function showForgotView() {
@@ -1003,10 +1091,16 @@ function showForgotView() {
     showOnlyView("forgot-view");
 }
 
-function enterLoggedInWorkspace(user) {
+async function enterLoggedInWorkspace(user) {
     updateUserInfoInUI(user);
     setNavbarVisible(true);
     setActiveNavTab("events");
+    const existingHash = String(window.location.hash || "").replace(/^#\/?/, "").trim();
+    if (existingHash && existingHash !== "events") {
+        const handled = await _applyRouteFromHash(window.location.hash);
+        if (handled) return;
+    }
+    _syncBrowserRoute("#/events", { replace: true });
     showEventsDashboard();
 }
 
@@ -1017,6 +1111,7 @@ function showProfileView(user) {
     setNavbarVisible(true);
     setActiveNavTab("account");
     showOnlyView("profile-view");
+    _syncBrowserRoute("#/profile");
 }
 
 function backToProfile() {
@@ -1319,6 +1414,7 @@ function showEventsDashboard() {
     setNavbarVisible(true);
     setActiveNavTab("events");
     showOnlyView("events-dashboard-view");
+    _syncBrowserRoute("#/events");
     loadEvents();
 }
 
@@ -1328,6 +1424,7 @@ function openCreateEventForm() {
     document.getElementById("edit-event-id").value = "";
     document.getElementById("event-form").reset();
     showOnlyView("event-form-view");
+    _syncBrowserRoute("#/event/new");
 }
 
 function openEditFromOverview() {
@@ -1406,11 +1503,11 @@ async function loadEvents() {
         }
         const featTheme = feat ? getEventTheme(feat.event_type, feat.event_id) : null;
         spotlightEl.innerHTML = feat ? `
-            <div class="spotlight-event spotlight-themed" style="background-image:${featTheme.spotlightGradient}, url('${featTheme.image}');" onclick="openOverview('${feat.event_id}')">
+            <div class="spotlight-event spotlight-themed" style="background-image:${featTheme.spotlightGradient}, url('${featTheme.image}');" onclick="openOverview('${escapeHtml(feat.event_id)}')">
                 <div>
-                    <span class="spotlight-tag">${tagPrefix} · ${feat.event_type}</span>
-                    <h3>${feat.name}</h3>
-                    <div class="spotlight-meta">${feat.event_date} · ${feat.expected_attendees} משתתפים מתוכננים</div>
+                    <span class="spotlight-tag">${tagPrefix} · ${escapeHtml(feat.event_type)}</span>
+                    <h3>${escapeHtml(feat.name)}</h3>
+                    <div class="spotlight-meta">${escapeHtml(feat.event_date)} · ${Number(feat.expected_attendees) || 0} משתתפים מתוכננים</div>
                 </div>
                 ${countdownHtml}
                 <svg class="spotlight-wave" viewBox="0 0 1200 60" preserveAspectRatio="none" aria-hidden="true">
@@ -1432,23 +1529,24 @@ async function loadEvents() {
                 dayStr = String(parseInt(parts[2], 10));
                 monStr = heMonths[Math.max(0, Math.min(11, parseInt(parts[1], 10) - 1))];
             }
+            const safeEvId = escapeHtml(ev.event_id);
             return `
-            <div class="event-card ev-card" role="button" tabindex="0" onclick="openOverview('${ev.event_id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${ev.event_id}');}">
+            <div class="event-card ev-card" role="button" tabindex="0" onclick="openOverview('${safeEvId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${safeEvId}');}">
                 <div class="ev-cover ev-cover-themed" style="background-image:${evTheme.gradient}, url('${evTheme.image}');">
-                    <span class="ev-type-pill">${ev.event_type}</span>
+                    <span class="ev-type-pill">${escapeHtml(ev.event_type)}</span>
                     <div class="ev-date-badge"><b>${dayStr}</b><span>${monStr}</span></div>
                     <svg class="wave-cut" viewBox="0 0 400 48" preserveAspectRatio="none" aria-hidden="true">
                         <path d="M0,18 C110,32 240,4 400,20 L400,48 L0,48 Z" fill="#fffdf9"></path>
                     </svg>
                 </div>
                 <div class="ev-body">
-                    <h3>${ev.name}</h3>
+                    <h3>${escapeHtml(ev.name)}</h3>
                     <div class="ev-meta-line">
-                        תאריך: <strong>${ev.event_date}</strong> · משתתפים: <strong>${ev.expected_attendees}</strong>
+                        תאריך: <strong>${escapeHtml(ev.event_date)}</strong> · משתתפים: <strong>${Number(ev.expected_attendees) || 0}</strong>
                     </div>
                     <div class="card-actions">
-                        <button type="button" class="btn btn-outline" onclick="event.stopPropagation(); openCollabForEventId('${ev.event_id}')">שתף</button>
-                        <button type="button" class="btn btn-danger" onclick="event.stopPropagation(); deleteEventById('${ev.event_id}')">מחק</button>
+                        <button type="button" class="btn btn-outline" onclick="event.stopPropagation(); openCollabForEventId('${safeEvId}')">שתף</button>
+                        <button type="button" class="btn btn-danger" onclick="event.stopPropagation(); deleteEventById('${safeEvId}')">מחק</button>
                     </div>
                 </div>
             </div>`;
@@ -1480,17 +1578,18 @@ async function loadSharedEventsIntoDashboard(organizerId) {
     sharedGrid.innerHTML = sharedItems
         .map((s) => {
             const ev = s.event;
+            const safeEvId = escapeHtml(ev.event_id);
             const roleLabel = s.role === "co_organizer" ? "מארגן שותף" : "צופה";
             return `
-            <div class="event-card shared-event-card" role="button" tabindex="0" onclick="openOverview('${ev.event_id}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${ev.event_id}');}">
+            <div class="event-card shared-event-card" role="button" tabindex="0" onclick="openOverview('${safeEvId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openOverview('${safeEvId}');}">
                 <div>
-                    <span class="type-badge">${ev.event_type}</span>
+                    <span class="type-badge">${escapeHtml(ev.event_type)}</span>
                     <span class="role-pill">${roleLabel}</span>
-                    <h3>${ev.name}</h3>
+                    <h3>${escapeHtml(ev.name)}</h3>
                     <div class="event-meta">
-                        <span class="meta-icon-row">${UI_ICONS.calendar} תאריך: <strong>${ev.event_date}</strong></span>
-                        <span class="meta-icon-row">${UI_ICONS.users} משתתפים מתוכננים: <strong>${ev.expected_attendees}</strong></span>
-                        <span class="meta-icon-row">${UI_ICONS.user} בעל האירוע: <strong>${ev.organizer_id}</strong></span>
+                        <span class="meta-icon-row">${UI_ICONS.calendar} תאריך: <strong>${escapeHtml(ev.event_date)}</strong></span>
+                        <span class="meta-icon-row">${UI_ICONS.users} משתתפים מתוכננים: <strong>${Number(ev.expected_attendees) || 0}</strong></span>
+                        <span class="meta-icon-row">${UI_ICONS.user} בעל האירוע: <strong>${escapeHtml(ev.organizer_id)}</strong></span>
                     </div>
                 </div>
             </div>
@@ -1529,7 +1628,7 @@ async function openOverview(eventId, initialTab = "vendors") {
     );
     if (!data.ok) {
         showAlert(data.error, "error");
-        return;
+        return false;
     }
 
     currentOverviewEvent = data.event;
@@ -1574,6 +1673,7 @@ async function openOverview(eventId, initialTab = "vendors") {
     const taskFilter = document.getElementById("task-filter");
     if (taskFilter) taskFilter.value = "";
     switchEventTab(initialTab);
+    return true;
 }
 
 /* ==========================================================
@@ -1992,7 +2092,13 @@ function exportGuestsCsv() {
         showAlert("אין מוזמנים לייצוא.", "error");
         return;
     }
-    const csvCell = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const csvCell = (val) => {
+        let s = String(val ?? "");
+        if (/^[=+\-@\t\r]/.test(s)) {
+            s = `'${s}`;
+        }
+        return `"${s.replace(/"/g, '""')}"`;
+    };
     const header = ["שם", "אימייל", "טלפון", "סטטוס RSVP", "מקס׳ נפשות", "מגיעים", "לא יודעים", "לא מגיעים", "הערות תזונה"].map(csvCell).join(",");
     const rows = cachedGuests.map((g) => [
         g.name,
@@ -2886,7 +2992,7 @@ async function refreshCollaborators() {
         return;
     }
 
-    const eventDisplayName = currentOverviewEvent ? `"${currentOverviewEvent.name}"` : "האירוע";
+    const eventDisplayName = currentOverviewEvent ? `"${escapeHtml(currentOverviewEvent.name)}"` : "האירוע";
     const canManage = currentOverviewAccessLevel === "owner";
 
     const { data } = await apiRequest(
@@ -2901,15 +3007,18 @@ async function refreshCollaborators() {
 
     container.innerHTML = data.collaborators
         .map(
-            (c) => `
+            (c) => {
+                const safeEmail = escapeHtml(c.collaborator_email);
+                return `
             <div class="collab-row">
                 <div>
-                    <strong>${c.collaborator_email}</strong>
+                    <strong>${safeEmail}</strong>
                     <span class="role-pill">${c.role === "co_organizer" ? "מארגן שותף" : "צופה"}</span>
                 </div>
-                ${canManage ? `<button type="button" class="btn btn-danger btn-sm" onclick="removeCollaborator('${c.collaborator_email}')">הסר שותף</button>` : ""}
+                ${canManage ? `<button type="button" class="btn btn-danger btn-sm" data-email="${safeEmail}" onclick="removeCollaborator(this.dataset.email)">הסר שותף</button>` : ""}
             </div>
-        `
+        `;
+            }
         )
         .join("");
 }
@@ -2930,7 +3039,7 @@ async function refreshDevEmails() {
         container.innerHTML = data.emails
             .map(
                 (m) =>
-                    `<div class="dev-email-item"><strong>אל:</strong> ${m.to}\n<strong>נושא:</strong> ${m.subject}\n${m.body}</div>`
+                    `<div class="dev-email-item"><strong>אל:</strong> ${escapeHtml(m.to)}\n<strong>נושא:</strong> ${escapeHtml(m.subject)}\n${escapeHtml(m.body)}</div>`
             )
             .join("");
     } catch (e) {
