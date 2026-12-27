@@ -5,7 +5,7 @@ and split RSVP counts (attending_count, declined_count, maybe_count) with partia
 """
 
 import re
-from typing import List, Optional, Tuple
+from typing import Any, List, Optional, Tuple
 
 from .models import RSVP_STATUSES
 
@@ -29,11 +29,11 @@ def derive_rsvp_status(attending_count: int, declined_count: int, maybe_count: i
     return "pending"
 
 
-def validate_max_guests(max_guests: object) -> Optional[int]:
+def validate_max_guests(max_guests: Any) -> Optional[int]:
     if max_guests in (None, ""):
         return None
     try:
-        parsed = int(max_guests)  # type: ignore[arg-type]
+        parsed = int(max_guests)
     except (ValueError, TypeError):
         raise GuestValidationError(["מספר הנפשות המקסימלי חייב להיות מספר שלם חיובי או ריק (ללא הגבלה)."])
     if parsed < 1:
@@ -42,9 +42,9 @@ def validate_max_guests(max_guests: object) -> Optional[int]:
 
 
 def validate_split_counts(
-    attending_count: object = 0,
-    declined_count: object = 0,
-    maybe_count: object = 0,
+    attending_count: Any = 0,
+    declined_count: Any = 0,
+    maybe_count: Any = 0,
     max_guests: Optional[int] = None,
 ) -> Tuple[int, int, int]:
     errors: List[str] = []
@@ -52,7 +52,7 @@ def validate_split_counts(
     labels = ("מגיעים", "לא מגיעים", "לא יודעים")
     for raw, label in zip((attending_count, declined_count, maybe_count), labels):
         try:
-            val = int(raw if raw not in (None, "") else 0)  # type: ignore[arg-type]
+            val = int(raw if raw not in (None, "") else 0)
             if val < 0:
                 errors.append(f"מספר הנפשות בקטגוריית '{label}' לא יכול להיות שלילי.")
                 val = 0
@@ -77,7 +77,7 @@ def validate_guest_data(
     email: str = "",
     phone: str = "",
     rsvp_status: str = "pending",
-    plus_ones: object = 0,
+    plus_ones: Any = 0,
     dietary_notes: str = "",
 ) -> int:
     errors: List[str] = []
@@ -103,7 +103,7 @@ def validate_guest_data(
 
     parsed_plus = 0
     try:
-        parsed_plus = int(plus_ones if plus_ones not in (None, "") else 0)  # type: ignore[arg-type]
+        parsed_plus = int(plus_ones if plus_ones not in (None, "") else 0)
         if parsed_plus < 0 or parsed_plus > 10:
             errors.append("מספר המלווים (Plus Ones) חייב להיות בין 0 ל-10.")
     except (ValueError, TypeError):
@@ -119,11 +119,11 @@ def validate_guest_data(
 
 def validate_rsvp_response(
     rsvp_status: str = "",
-    plus_ones: object = 0,
+    plus_ones: Any = 0,
     dietary_notes: str = "",
-    attending_count: object = None,
-    declined_count: object = None,
-    maybe_count: object = None,
+    attending_count: Any = None,
+    declined_count: Any = None,
+    maybe_count: Any = None,
     max_guests: Optional[int] = None,
 ) -> Tuple[str, int, str, int, int, int]:
     clean_notes = (dietary_notes or "").strip()
@@ -149,7 +149,7 @@ def validate_rsvp_response(
 
     parsed_plus = 0
     try:
-        parsed_plus = int(plus_ones if plus_ones not in (None, "") else 0)  # type: ignore[arg-type]
+        parsed_plus = int(plus_ones if plus_ones not in (None, "") else 0)
         if parsed_plus < 0 or parsed_plus > 10:
             errors.append("מספר המלווים (Plus Ones) חייב להיות בין 0 ל-10.")
     except (ValueError, TypeError):

@@ -6,7 +6,7 @@ Zero dependencies on other project modules.
 
 import uuid
 from datetime import date, datetime
-from typing import List, Optional, Union
+from typing import Any, List, Optional, Union
 
 from .models import Event
 from .repository import EventRepository
@@ -124,22 +124,22 @@ class EventManagementService:
         self,
         event_id: str,
         organizer_id: str,
-        max_guests: Optional[object] = None,
+        max_guests: Any = None,
     ) -> Event:
         """
         Configures the open public registration link for an event (max guests per registrant).
         Ensures the event has a valid public_rsvp_token.
         """
         event = self.get_event(event_id=event_id, organizer_id=organizer_id)
-        if max_guests in (None, ""):
-            parsed_max: Optional[int] = None
-        else:
+        parsed_max: Optional[int] = None
+        if max_guests not in (None, ""):
             try:
-                parsed_max = int(max_guests)  # type: ignore[arg-type]
+                parsed_int = int(max_guests)
             except (ValueError, TypeError):
                 raise EventValidationError(["מקסימום הנפשות לנרשם חייב להיות מספר שלם חיובי או ריק (ללא הגבלה)."])
-            if parsed_max < 1:
+            if parsed_int < 1:
                 raise EventValidationError(["מקסימום הנפשות לנרשם חייב להיות לפחות 1 (או ריק ללא הגבלה)."])
+            parsed_max = parsed_int
 
         if not event.public_rsvp_token:
             event.public_rsvp_token = uuid.uuid4().hex[:16]

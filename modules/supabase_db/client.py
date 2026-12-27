@@ -72,7 +72,7 @@ class SupabaseRestClient:
 
     @staticmethod
     def _get_pooled_connection(scheme: str, host: str, port: Optional[int], timeout: float) -> http.client.HTTPConnection:
-        pool: Dict[Tuple[str, str, Optional[int]], http.client.HTTPConnection] = getattr(_THREAD_LOCAL, "conns", None)
+        pool: Optional[Dict[Tuple[str, str, Optional[int]], http.client.HTTPConnection]] = getattr(_THREAD_LOCAL, "conns", None)
         if pool is None:
             pool = {}
             _THREAD_LOCAL.conns = pool
