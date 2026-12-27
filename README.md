@@ -15,6 +15,19 @@
 
 ---
 
+## Screenshots
+
+### Events Dashboard & Ambient Themes
+![Evento Events Dashboard](docs/screenshots/dashboard.jpg)
+
+### Event Workspace, Budget & Vendor Tracking
+![Evento Event Workspace & Vendors](docs/screenshots/event-workspace.jpg)
+
+### Context-Aware AI Planning Assistant
+![Evento AI Planning Assistant](docs/screenshots/ai-assistant.jpg)
+
+---
+
 ## Core Modules & Capabilities
 
 1. **`modules/user_accounts/` – User Accounts & Security (Epic #1)**
@@ -224,6 +237,12 @@ Test suites included:
 **Ori Levental**
 * LinkedIn: [linkedin.com/in/ori-levental](https://www.linkedin.com/in/ori-levental)
 * GitHub: [@ori-levental](https://github.com/ori-levental)
+
+**Daniel Bar**
+* GitHub: [@danielbarsh](https://github.com/danielbarsh)
+
+**Shmuel Zagah**
+* GitHub: [@shmuelZagah](https://github.com/shmuelZagah)
 
 **Alon Greenstein**  
 **Daniel Bar**  
