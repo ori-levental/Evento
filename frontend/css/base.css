@@ -1,0 +1,558 @@
+/* ==========================================================
+   EVENTO — WARM ORGANIC DESIGN SYSTEM
+   Cream Linen (#fbf8f3) · Cobalt (#0b2c99) · Terracotta (#d96b43) · Sage (#2e7d62)
+   Typography: Rubik (Headlines) · Assistant (UI) · Outfit (Numbers/Brand)
+   ========================================================== */
+
+:root {
+    --cream: #fbf8f3;
+    --paper: #fffdf9;
+    --ink: #12182b;
+    --muted: #687082;
+    --cobalt: #0b2c99;
+    --cobalt-deep: #071952;
+    --cobalt-soft: #e9eeff;
+    --terracotta: #d96b43;
+    --terracotta-soft: #fdf0eb;
+    --sage: #2e7d62;
+    --sage-soft: #eaf5f0;
+    --amber: #c9861f;
+    --amber-soft: #fdf6e7;
+    --danger: #be123c;
+    --danger-soft: #fff1f2;
+    --shadow-soft: 0 18px 42px -22px rgba(18, 24, 43, 0.16);
+    --shadow-hover: 0 26px 52px -22px rgba(11, 44, 153, 0.24);
+    --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+    --smooth: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    font-family: 'Assistant', system-ui, -apple-system, sans-serif;
+    color: var(--ink);
+    background:
+        radial-gradient(ellipse at 92% 6%, rgba(11, 44, 153, 0.07), transparent 44%),
+        radial-gradient(ellipse at 6% 32%, rgba(217, 107, 67, 0.07), transparent 40%),
+        radial-gradient(ellipse at 85% 88%, rgba(46, 125, 98, 0.06), transparent 44%),
+        var(--cream);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+}
+
+.hidden {
+    display: none !important;
+}
+
+.text-center {
+    text-align: center;
+}
+
+.mt-12 {
+    margin-top: 12px;
+}
+
+.mt-16 {
+    margin-top: 16px;
+}
+
+.small {
+    font-size: 0.84rem;
+}
+
+.full-width {
+    width: 100%;
+}
+
+.muted-text {
+    color: var(--muted);
+    font-size: 0.96rem;
+    margin: 4px 0 0;
+}
+
+.divider {
+    border: none;
+    border-top: 1px solid rgba(18, 24, 43, 0.08);
+    margin: 30px 0;
+}
+
+.app-container {
+    max-width: 1180px;
+    margin: 0 auto;
+    padding: 24px 28px 80px;
+}
+
+/* Header (hidden once logged in) */
+.brand-header {
+    text-align: center;
+    padding: 24px 0 18px;
+}
+
+.evento-wordmark-clean {
+    font-family: 'Outfit', sans-serif;
+    font-weight: 900;
+    font-size: 1.85rem;
+    letter-spacing: 0.14em;
+    color: var(--ink);
+}
+
+.subtitle-clean {
+    font-size: 0.9rem;
+    color: var(--muted);
+    margin: 4px 0 0;
+}
+
+body:not(.auth-active) .brand-header {
+    display: none;
+}
+
+/* Floating Pill Top Navbar */
+.top-navbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    background: transparent !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    padding: 4px 2px !important;
+    margin-bottom: 24px !important;
+    box-shadow: none !important;
+}
+
+.nav-links {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.nav-btn {
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 600;
+    padding: 10px 18px;
+    border-radius: 999px;
+    cursor: pointer;
+    transition: all 0.28s var(--smooth);
+}
+
+.nav-btn:hover {
+    color: var(--ink);
+    background: rgba(18, 24, 43, 0.04);
+}
+
+.nav-btn.active {
+    background: var(--cobalt);
+    color: #fff;
+    box-shadow: 0 8px 18px -8px rgba(11, 44, 153, 0.55);
+}
+
+.nav-user-area {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.nav-user-name {
+    font-size: 0.88rem;
+    font-weight: 700;
+    color: var(--ink);
+}
+
+.status-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.74rem;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--sage-soft);
+    color: var(--sage);
+}
+
+/* Soft Organic Cards & Surfaces (No nested 1px boxes!) */
+.card {
+    background: transparent;
+    border: none;
+    border-radius: 30px;
+    padding: 6px 0;
+    margin-bottom: 24px;
+    box-shadow: none;
+    animation: pageIn 0.42s var(--smooth) both;
+}
+
+@keyframes pageIn {
+    from {
+        opacity: 0;
+        transform: translateY(14px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.narrow-card {
+    max-width: 540px;
+    margin: 22px auto;
+    background: var(--paper);
+    padding: 40px 38px;
+    border-radius: 30px;
+    box-shadow: var(--shadow-soft);
+}
+
+/* Clean digital invitation card for RSVP view (no decorative arch) */
+#rsvp-view {
+    border-radius: 30px;
+    padding: 38px 36px;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+    max-width: 520px;
+    box-shadow: var(--shadow-soft);
+}
+
+#rsvp-view .form-group {
+    text-align: right;
+}
+
+#event-form-view,
+#profile-view,
+#verify-code-view,
+#clean-email-view,
+#clean-password-view,
+#forgot-view {
+    background: var(--paper);
+    max-width: 720px;
+    margin: 10px auto;
+    padding: 38px 40px;
+    border-radius: 30px;
+    box-shadow: var(--shadow-soft);
+}
+
+.section-header {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 20px;
+    flex-wrap: wrap;
+    margin-bottom: 26px;
+}
+
+.section-header h2,
+.card h2 {
+    font-family: 'Rubik', 'Assistant', sans-serif;
+    font-size: clamp(1.9rem, 3.4vw, 2.6rem);
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    margin: 0;
+    line-height: 1.12;
+}
+
+.card h3 {
+    font-size: 1.2rem;
+    font-weight: 800;
+    color: var(--ink);
+    margin: 0 0 10px;
+}
+
+/* Alerts — Global Floating Toast (always visible in viewport) */
+.alert {
+    padding: 14px 22px;
+    border-radius: 999px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    margin-bottom: 18px;
+    text-align: center;
+    box-shadow: 0 12px 28px -16px rgba(18, 24, 43, 0.25);
+}
+
+#alert-box.alert:not(.hidden) {
+    position: fixed;
+    top: 22px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 9999;
+    margin: 0;
+    width: max-content;
+    max-width: min(560px, calc(100vw - 28px));
+    padding: 13px 24px;
+    box-shadow: 0 22px 46px -14px rgba(18, 24, 43, 0.35);
+    border: 1px solid rgba(18, 24, 43, 0.08);
+    cursor: pointer;
+    animation: toastSlideIn 0.25s var(--smooth);
+}
+
+@keyframes toastSlideIn {
+    from { opacity: 0; transform: translate(-50%, -14px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+.alert.success {
+    background: var(--sage-soft);
+    color: var(--sage);
+}
+
+.alert.error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+/* Tactile Pill Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    font-family: inherit;
+    font-size: 0.92rem;
+    font-weight: 700;
+    padding: 11px 22px;
+    border-radius: 999px;
+    border: none;
+    cursor: pointer;
+    transition: transform 0.26s var(--spring), box-shadow 0.26s ease, background 0.22s ease, color 0.22s ease;
+    text-decoration: none;
+}
+
+.btn:active {
+    transform: scale(0.96);
+}
+
+.btn-primary {
+    background: var(--cobalt);
+    color: #fff;
+    box-shadow: 0 12px 24px -12px rgba(11, 44, 153, 0.55);
+}
+
+.btn-primary:hover {
+    background: var(--cobalt-deep);
+    transform: translateY(-2.5px) scale(1.02);
+    box-shadow: 0 18px 30px -12px rgba(11, 44, 153, 0.65);
+}
+
+.btn-secondary {
+    background: var(--ink);
+    color: #fff;
+}
+
+.btn-secondary:hover {
+    background: var(--cobalt);
+    transform: translateY(-2px);
+}
+
+.btn-outline {
+    background: var(--paper);
+    color: var(--ink);
+    box-shadow: 0 8px 18px -14px rgba(18, 24, 43, 0.28);
+}
+
+.btn-outline:hover {
+    background: var(--cobalt-soft);
+    color: var(--cobalt);
+    transform: translateY(-2px);
+}
+
+.btn-danger {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+.btn-danger:hover {
+    background: var(--danger);
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.btn-link {
+    background: transparent;
+    border: none;
+    color: var(--cobalt);
+    font-family: inherit;
+    font-size: 0.9rem;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 4px 6px;
+    border-radius: 8px;
+}
+
+.btn-link:hover {
+    background: var(--cobalt-soft);
+}
+
+.btn-sm {
+    padding: 8px 15px;
+    font-size: 0.83rem;
+}
+
+/* Soft Organic Form Controls */
+.form-group {
+    margin-bottom: 16px;
+}
+
+.form-group label {
+    display: block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    color: var(--muted);
+    margin: 0 8px 6px;
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea,
+.vendor-toolbar input,
+.vendor-toolbar select,
+.ai-chat-form input {
+    width: 100%;
+    padding: 13px 18px;
+    border: 2px solid transparent;
+    border-radius: 18px;
+    background: var(--cream);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 0.95rem;
+    outline: none;
+    transition: all 0.25s ease;
+}
+
+.form-group input:hover,
+.form-group select:hover,
+.form-group textarea:hover {
+    background: #f4efe6;
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus,
+.vendor-toolbar input:focus,
+.vendor-toolbar select:focus,
+.ai-chat-form input:focus {
+    background: #fff;
+    border-color: var(--cobalt);
+    box-shadow: 0 10px 26px -14px rgba(11, 44, 153, 0.28);
+}
+
+.form-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+}
+
+.form-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 20px;
+    flex-wrap: wrap;
+}
+
+.inline-action {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 10px;
+    align-items: stretch;
+}
+
+/* Events Dashboard — Soft Rounded Tactile Cards */
+.events-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(295px, 1fr));
+    gap: 22px;
+}
+
+.event-card {
+    position: relative;
+    overflow: hidden;
+    background: var(--paper);
+    border-radius: 26px;
+    padding: 26px 24px 22px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    box-shadow: var(--shadow-soft);
+    transition: transform 0.34s var(--spring), box-shadow 0.34s ease;
+}
+
+.event-card::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 7px;
+    background: linear-gradient(90deg, var(--cobalt), #4c74f7);
+}
+
+.event-card:nth-child(3n+2)::before {
+    background: linear-gradient(90deg, #c9562e, #e88e60);
+}
+
+.event-card:nth-child(3n+3)::before {
+    background: linear-gradient(90deg, #215e49, #4ca082);
+}
+
+.event-card:hover {
+    transform: translateY(-6px) rotate(-0.3deg);
+    box-shadow: var(--shadow-hover);
+}
+
+.event-card h3 {
+    margin: 8px 0 4px;
+    font-size: 1.24rem;
+    font-weight: 800;
+}
+
+.event-meta {
+    font-size: 0.88rem;
+    color: var(--muted);
+    line-height: 1.65;
+    font-variant-numeric: tabular-nums;
+}
+
+.card-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 1px solid rgba(18, 24, 43, 0.06);
+}
+
+.type-badge {
+    display: inline-block;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 12px;
+    border-radius: 999px;
+    background: var(--cobalt-soft);
+    color: var(--cobalt);
+}
+
+.empty-state {
+    grid-column: 1 / -1;
+    border: 2px dashed rgba(11, 44, 153, 0.22);
+    border-radius: 26px;
+    padding: 48px 24px;
+    text-align: center;
+    color: var(--muted);
+    background: rgba(255, 253, 249, 0.55);
+}
+
