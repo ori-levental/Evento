@@ -7,12 +7,12 @@ and cryptographic session token generation.
 import hashlib
 import hmac
 import secrets
-from typing import Tuple
+from typing import Optional, Tuple
 
 HASH_ITERATIONS = 100_000
 
 
-def hash_secret(plain_text: str, salt: str = None) -> Tuple[str, str]:
+def hash_secret(plain_text: str, salt: Optional[str] = None) -> Tuple[str, str]:
     """
     Hashes a password or secret using one-way PBKDF2-HMAC-SHA256.
     Returns (digest_hex, salt_hex).
