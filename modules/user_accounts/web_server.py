@@ -47,6 +47,7 @@ from modules.supabase_db import (
     SupabaseVendorRepository,
     is_supabase_configured,
 )
+from modules.supabase_db.client import SupabaseError
 from modules.task_management.repository import SQLiteTaskRepository, TaskRepository
 from modules.task_management.web_server import (
     TaskManagementAppContext,

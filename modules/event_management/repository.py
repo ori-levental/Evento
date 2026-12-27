@@ -4,6 +4,7 @@ Provides In-Memory and SQLite implementations with zero dependencies on other mo
 """
 
 import sqlite3
+import threading
 from datetime import date, datetime
 from typing import Dict, List, Optional
 
@@ -67,10 +68,13 @@ class SQLiteEventRepository(EventRepository):
     def __init__(self, db_path: str = ":memory:") -> None:
         super().__init__()
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._lock = threading.RLock()
+        if db_path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode=WAL")
         self._create_tables()
 
     def _create_tables(self) -> None:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS events (
@@ -97,7 +101,7 @@ class SQLiteEventRepository(EventRepository):
             )
 
     def save_event(self, event: Event) -> Event:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 f"""
                 INSERT OR REPLACE INTO events ({self.COLUMNS})
@@ -133,38 +137,41 @@ class SQLiteEventRepository(EventRepository):
         )
 
     def get_by_id(self, event_id: str) -> Optional[Event]:
-        cur = self.conn.execute(
-            f"SELECT {self.COLUMNS} FROM events WHERE event_id = ?", (event_id,)
-        )
-        row = cur.fetchone()
-        return self._row_to_event(row) if row else None
+        with self._lock:
+            cur = self.conn.execute(
+                f"SELECT {self.COLUMNS} FROM events WHERE event_id = ?", (event_id,)
+            )
+            row = cur.fetchone()
+            return self._row_to_event(row) if row else None
 
     def get_by_public_rsvp_token(self, token: str) -> Optional[Event]:
         clean = (token or "").strip()
         if not clean:
             return None
-        cur = self.conn.execute(
-            f"SELECT {self.COLUMNS} FROM events WHERE public_rsvp_token = ?", (clean,)
-        )
-        row = cur.fetchone()
-        return self._row_to_event(row) if row else None
+        with self._lock:
+            cur = self.conn.execute(
+                f"SELECT {self.COLUMNS} FROM events WHERE public_rsvp_token = ?", (clean,)
+            )
+            row = cur.fetchone()
+            return self._row_to_event(row) if row else None
 
     def list_by_organizer(self, organizer_id: str) -> List[Event]:
-        cur = self.conn.execute(
-            f"SELECT {self.COLUMNS} FROM events WHERE organizer_id = ? ORDER BY event_date ASC, created_at ASC",
-            (organizer_id.strip(),),
-        )
-        return [self._row_to_event(row) for row in cur.fetchall()]
+        with self._lock:
+            cur = self.conn.execute(
+                f"SELECT {self.COLUMNS} FROM events WHERE organizer_id = ? ORDER BY event_date ASC, created_at ASC",
+                (organizer_id.strip(),),
+            )
+            return [self._row_to_event(row) for row in cur.fetchall()]
 
     def delete_event(self, event_id: str) -> bool:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 "DELETE FROM events WHERE event_id = ?", (event_id,)
             )
             return cur.rowcount > 0
 
     def reassign_organizer(self, old_email: str, new_email: str) -> int:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 "UPDATE events SET organizer_id = ? WHERE LOWER(organizer_id) = LOWER(?)",
                 (new_email.strip().lower(), old_email.strip().lower()),
