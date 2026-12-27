@@ -8,10 +8,12 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     EVENTO_DATA_DIR=/data
 
 WORKDIR /app
+COPY gateway/ ./gateway/
+COPY frontend/ ./frontend/
 COPY modules/ ./modules/
 COPY tests/ ./tests/
 
 VOLUME ["/data"]
 EXPOSE 8000
 
-CMD ["python", "modules/user_accounts/web_server.py"]
+CMD ["python", "gateway/server.py"]

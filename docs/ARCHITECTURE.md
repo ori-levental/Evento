@@ -5,13 +5,13 @@
 Evento is structured as a **modular monolith** with **Zero Backend Coupling** between domain modules, served behind a single unified HTTP API Gateway and an Nginx reverse proxy in Docker:
 
 ```text
-Browser (RTL SPA: index.html / app.js / styles.css)
+Browser (RTL SPA: frontend/index.html, frontend/app.js, frontend/css/*.css)
         │
         ▼
-  Nginx (port 8080) ──► static assets (/assets/themes/*, /favicon.svg)
+  Nginx (port 8080) ──► static assets (/css/*, /assets/themes/*, /favicon.svg)
         │
         ▼ (/api/*)
-Unified API Gateway (modules/user_accounts/web_server.py, port 8000)
+Unified API Gateway (gateway/server.py, port 8000)
         │  - Bearer session authentication & TTL cache
         │  - Ownership & collaborator role checks (owner / co_organizer / viewer)
         │  - Body size cap (4 MB), JSON validation, clean 503/500 error handling
@@ -66,4 +66,4 @@ When evolving Evento beyond single-node deployment:
 1. **Shared State:** Replace in-process auth/access caches and the AI sliding-window rate limiter with **Redis** so multiple backend replicas stay consistent.
 2. **Auth Hardening:** Move session tokens from `localStorage` to `HttpOnly; Secure; SameSite=Lax` cookies with CSRF protection, store `SHA-256(session_token)` in DB, and add per-IP/per-account rate limiting and 6-digit code attempt lockouts.
 3. **Cloud Media Storage:** Persist user profile photos and custom event backgrounds in **Supabase Storage** (currently isolated per user in browser `localStorage`).
-4. **Frontend Modularity:** Split the unified SPA (`app.js` / `styles.css`) into native ES Modules (`api.js`, `state.js`, `events.js`, `guests.js`, `vendors.js`, `tasks.js`, `ai.js`) and separate the Gateway (`gateway/`) from `modules/user_accounts/`.
+4. **Frontend Modularity:** Split `frontend/app.js` into native ES Modules (`api.js`, `state.js`, `events.js`, `guests.js`, `vendors.js`, `tasks.js`, `ai.js`) alongside the modularized `frontend/css/` stylesheets and root `gateway/` server.
