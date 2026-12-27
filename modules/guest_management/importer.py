@@ -101,6 +101,21 @@ def _clean_int_str(raw: str) -> str:
     return s
 
 
+MAX_UNCOMPRESSED_XML_BYTES = 10 * 1024 * 1024  # 10 MB uncompressed XML cap (ZIP-bomb guard)
+MAX_XLSX_COLS = 64
+
+
+def _read_zip_member_bounded(zf: zipfile.ZipFile, member_name: str) -> bytes:
+    info = zf.getinfo(member_name)
+    if info.file_size > MAX_UNCOMPRESSED_XML_BYTES:
+        raise GuestValidationError(["קובץ ה-Excel חורג מגודל העיבוד המותר."])
+    with zf.open(info, "r") as stream:
+        data = stream.read(MAX_UNCOMPRESSED_XML_BYTES + 1)
+    if len(data) > MAX_UNCOMPRESSED_XML_BYTES:
+        raise GuestValidationError(["קובץ ה-Excel חורג מגודל העיבוד המותר."])
+    return data
+
+
 def _parse_xlsx_rows(raw_bytes: bytes) -> List[List[str]]:
     try:
         zf = zipfile.ZipFile(io.BytesIO(raw_bytes))
@@ -112,7 +127,7 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> List[List[str]]:
         shared_strings: List[str] = []
         if "xl/sharedStrings.xml" in names:
             try:
-                ss_root = ET.fromstring(zf.read("xl/sharedStrings.xml"))
+                ss_root = ET.fromstring(_read_zip_member_bounded(zf, "xl/sharedStrings.xml"))
                 for si in ss_root:
                     if _strip_ns(si.tag) != "si":
                         continue
@@ -135,7 +150,7 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> List[List[str]]:
             raise GuestValidationError(["לא נמצא גיליון נתונים בקובץ ה-Excel."])
 
         try:
-            sheet_root = ET.fromstring(zf.read(sheet_path))
+            sheet_root = ET.fromstring(_read_zip_member_bounded(zf, sheet_path))
         except ET.ParseError:
             raise GuestValidationError(["שגיאה בקריאת גיליון הנתונים מקובץ ה-Excel."])
 
@@ -151,6 +166,8 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> List[List[str]]:
                 ref = cell.attrib.get("r", "")
                 match = _CELL_REF_RE.match(ref)
                 col_idx = _col_letters_to_index(match.group(1)) if match else next_col
+                if col_idx >= MAX_XLSX_COLS:
+                    continue
                 next_col = col_idx + 1
 
                 cell_type = cell.attrib.get("t", "")
@@ -174,7 +191,7 @@ def _parse_xlsx_rows(raw_bytes: bytes) -> List[List[str]]:
                 row_cells[col_idx] = value.strip()
 
             if row_cells:
-                max_col = max(row_cells.keys())
+                max_col = min(max(row_cells.keys()), MAX_XLSX_COLS - 1)
                 rows.append([row_cells.get(i, "") for i in range(max_col + 1)])
             else:
                 rows.append([])
