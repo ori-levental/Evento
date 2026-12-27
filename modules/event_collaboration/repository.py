@@ -4,6 +4,7 @@ Provides In-Memory and SQLite implementations with zero dependencies on other mo
 """
 
 import sqlite3
+import threading
 from datetime import datetime
 from typing import Dict, List, Optional
 
@@ -84,10 +85,13 @@ class SQLiteCollaborationRepository(CollaborationRepository):
     def __init__(self, db_path: str = ":memory:") -> None:
         super().__init__()
         self.conn = sqlite3.connect(db_path, check_same_thread=False)
+        self._lock = threading.RLock()
+        if db_path != ":memory:":
+            self.conn.execute("PRAGMA journal_mode=WAL")
         self._create_tables()
 
     def _create_tables(self) -> None:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS event_collaborators (
@@ -103,7 +107,7 @@ class SQLiteCollaborationRepository(CollaborationRepository):
             )
 
     def save_collaborator(self, record: EventCollaborator) -> EventCollaborator:
-        with self.conn:
+        with self._lock, self.conn:
             self.conn.execute(
                 """
                 INSERT OR REPLACE INTO event_collaborators (
@@ -135,29 +139,32 @@ class SQLiteCollaborationRepository(CollaborationRepository):
     def get_by_event_and_email(
         self, event_id: str, collaborator_email: str
     ) -> Optional[EventCollaborator]:
-        cur = self.conn.execute(
-            "SELECT * FROM event_collaborators WHERE event_id = ? AND LOWER(collaborator_email) = LOWER(?)",
-            (event_id.strip(), collaborator_email.strip()),
-        )
-        row = cur.fetchone()
-        return self._row_to_record(row) if row else None
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT * FROM event_collaborators WHERE event_id = ? AND LOWER(collaborator_email) = LOWER(?)",
+                (event_id.strip(), collaborator_email.strip()),
+            )
+            row = cur.fetchone()
+            return self._row_to_record(row) if row else None
 
     def list_by_event(self, event_id: str) -> List[EventCollaborator]:
-        cur = self.conn.execute(
-            "SELECT * FROM event_collaborators WHERE event_id = ? ORDER BY created_at ASC",
-            (event_id.strip(),),
-        )
-        return [self._row_to_record(row) for row in cur.fetchall()]
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT * FROM event_collaborators WHERE event_id = ? ORDER BY created_at ASC",
+                (event_id.strip(),),
+            )
+            return [self._row_to_record(row) for row in cur.fetchall()]
 
     def list_by_collaborator_email(self, collaborator_email: str) -> List[EventCollaborator]:
-        cur = self.conn.execute(
-            "SELECT * FROM event_collaborators WHERE LOWER(collaborator_email) = LOWER(?) ORDER BY created_at ASC",
-            (collaborator_email.strip(),),
-        )
-        return [self._row_to_record(row) for row in cur.fetchall()]
+        with self._lock:
+            cur = self.conn.execute(
+                "SELECT * FROM event_collaborators WHERE LOWER(collaborator_email) = LOWER(?) ORDER BY created_at ASC",
+                (collaborator_email.strip(),),
+            )
+            return [self._row_to_record(row) for row in cur.fetchall()]
 
     def remove_collaborator(self, event_id: str, collaborator_email: str) -> bool:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 "DELETE FROM event_collaborators WHERE event_id = ? AND LOWER(collaborator_email) = LOWER(?)",
                 (event_id.strip(), collaborator_email.strip()),
@@ -165,7 +172,7 @@ class SQLiteCollaborationRepository(CollaborationRepository):
             return cur.rowcount > 0
 
     def delete_by_event(self, event_id: str) -> int:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 "DELETE FROM event_collaborators WHERE event_id = ?",
                 (event_id.strip(),),
@@ -173,7 +180,7 @@ class SQLiteCollaborationRepository(CollaborationRepository):
             return cur.rowcount
 
     def delete_by_collaborator_email(self, collaborator_email: str) -> int:
-        with self.conn:
+        with self._lock, self.conn:
             cur = self.conn.execute(
                 "DELETE FROM event_collaborators WHERE LOWER(collaborator_email) = LOWER(?)",
                 (collaborator_email.strip(),),
@@ -183,7 +190,7 @@ class SQLiteCollaborationRepository(CollaborationRepository):
     def update_email_references(self, old_email: str, new_email: str) -> int:
         old_clean = old_email.strip().lower()
         new_clean = new_email.strip().lower()
-        with self.conn:
+        with self._lock, self.conn:
             c1 = self.conn.execute(
                 "UPDATE event_collaborators SET owner_organizer_id = ? WHERE LOWER(owner_organizer_id) = LOWER(?)",
                 (new_clean, old_clean),
