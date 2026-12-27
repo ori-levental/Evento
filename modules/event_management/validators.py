@@ -49,9 +49,13 @@ def validate_event_data(
 
     if not name or not name.strip():
         errors.append("שם האירוע הוא שדה חובה.")
+    elif len(name.strip()) > 120:
+        errors.append("שם האירוע יכול להכיל עד 120 תווים.")
 
     if not event_type or not event_type.strip():
         errors.append("סוג האירוע הוא שדה חובה.")
+    elif len(event_type.strip()) > 60:
+        errors.append("סוג האירוע יכול להכיל עד 60 תווים.")
 
     parsed_date = parse_event_date(event_date, errors)
 

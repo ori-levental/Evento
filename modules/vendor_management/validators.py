@@ -3,6 +3,7 @@ Input validation rules for the standalone Vendor Management module.
 Zero dependencies on other project modules.
 """
 
+import math
 import re
 from typing import Any, List, Tuple
 
@@ -29,10 +30,14 @@ def _parse_amount(raw: Any, label: str, errors: List[str]) -> float:
         errors.append(f"{label} חייב להיות מספר.")
         return 0.0
     try:
-        value = round(float(raw), 2)
+        raw_float = float(raw)
     except (TypeError, ValueError):
         errors.append(f"{label} חייב להיות מספר.")
         return 0.0
+    if not math.isfinite(raw_float):
+        errors.append(f"{label} חייב להיות מספר סופי ותקין.")
+        return 0.0
+    value = round(raw_float, 2)
     if value < 0:
         errors.append(f"{label} אינו יכול להיות שלילי.")
     return value
