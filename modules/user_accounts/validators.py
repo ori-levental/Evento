@@ -21,6 +21,9 @@ class ValidationError(ValueError):
 
 
 EMAIL_REGEX = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
+MAX_PASSWORD_LENGTH = 128
+MAX_NAME_LENGTH = 80
+MAX_EMAIL_LENGTH = 254
 
 
 def validate_password_strength(password: str, confirm_password: str) -> List[str]:
@@ -35,6 +38,8 @@ def validate_password_strength(password: str, confirm_password: str) -> List[str
 
     if len(password) < 8:
         errors.append("הסיסמה חייבת להכיל לפחות 8 תווים.")
+    elif len(password) > MAX_PASSWORD_LENGTH:
+        errors.append(f"הסיסמה יכולה להכיל עד {MAX_PASSWORD_LENGTH} תווים.")
 
     if not re.search(r"[A-Z]", password):
         errors.append("הסיסמה חייבת להכיל לפחות אות גדולה אחת באנגלית (A-Z).")
@@ -63,11 +68,15 @@ def validate_registration_data(
 
     if not first_name or not first_name.strip():
         errors.append("שם פרטי הוא שדה חובה.")
+    elif len(first_name.strip()) > MAX_NAME_LENGTH:
+        errors.append(f"שם פרטי יכול להכיל עד {MAX_NAME_LENGTH} תווים.")
 
     if not last_name or not last_name.strip():
         errors.append("שם משפחה הוא שדה חובה.")
+    elif len(last_name.strip()) > MAX_NAME_LENGTH:
+        errors.append(f"שם משפחה יכול להכיל עד {MAX_NAME_LENGTH} תווים.")
 
-    if not email or not EMAIL_REGEX.match(email.strip()):
+    if not email or len(email.strip()) > MAX_EMAIL_LENGTH or not EMAIL_REGEX.match(email.strip()):
         errors.append("כתובת האימייל אינה תקינה.")
 
     errors.extend(validate_password_strength(password, confirm_password))

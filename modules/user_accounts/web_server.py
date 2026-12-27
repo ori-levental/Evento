@@ -12,6 +12,7 @@ import gzip
 import json
 import os
 import smtplib
+import ssl
 import sys
 import threading
 import time
@@ -144,7 +145,7 @@ def send_real_smtp_email_if_configured(to_email: str, subject: str, body: str) -
     msg.set_content(body)
 
     with smtplib.SMTP(smtp_host, smtp_port, timeout=10) as server:
-        server.starttls()
+        server.starttls(context=ssl.create_default_context())
         server.login(smtp_user, smtp_pass)
         server.send_message(msg)
     return True
@@ -436,14 +437,25 @@ class UserAccountsAppContext:
         return level
 
 
+MAX_REQUEST_BODY_BYTES = 4 * 1024 * 1024  # 4 MB hard cap on JSON POST bodies
+
+
+def _sanitize_public_guest(guest_dict: Dict[str, Any]) -> Dict[str, Any]:
+    """Strip internal IDs and organizer PII (created_by, event_id) from public RSVP responses."""
+    sanitized = dict(guest_dict)
+    sanitized.pop("created_by", None)
+    sanitized.pop("event_id", None)
+    return sanitized
+
+
 def is_dev_outbox_enabled() -> bool:
     """
     Controls whether the in-memory developer email outbox (/api/auth/dev-emails and
-    latest_email response fields) is exposed. Enabled by default for local demos and
-    automated E2E tests; set EVENTO_DEV_OUTBOX=false in production deployments.
+    latest_email response fields) is exposed. Disabled by default (Secure by Default);
+    set EVENTO_DEV_OUTBOX=true in local dev/CI test environments only.
     """
-    return os.environ.get("EVENTO_DEV_OUTBOX", "true").strip().lower() not in (
-        "0", "false", "no", "off"
+    return os.environ.get("EVENTO_DEV_OUTBOX", "false").strip().lower() in (
+        "1", "true", "yes", "on"
     )
 
 
@@ -463,23 +475,25 @@ def handle_api_request(
     path = path.rstrip("/") if path != "/" else path
     q_params = dict(query_params or {})
 
-    # Delegate /api/events/* to Module 2 (Event Management)
+    # Delegate /api/events/* to Module 2 (Event Management) – strictly authenticated
     if path.startswith("/api/events"):
-        if token and ("organizer_id" not in q_params or not body.get("organizer_id")):
-            try:
-                auth_user = ctx.get_cached_authenticated_user(token)
-                q_params.setdefault("organizer_id", auth_user.email)
-                if not body.get("organizer_id"):
-                    body = dict(body)
-                    body["organizer_id"] = auth_user.email
-            except AuthenticationError:
-                pass
+        if not token:
+            return HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "נדרשת התחברות למערכת."}
+        try:
+            auth_user = ctx.get_cached_authenticated_user(token)
+        except AuthenticationError as exc:
+            return HTTPStatus.UNAUTHORIZED, {"ok": False, "error": str(exc)}
 
-        # Allow collaborators to view or (if co_organizer) edit a shared event via the unified gateway
+        # Always bind organizer_id to the verified authenticated user (never trust client-supplied identity)
+        q_params["organizer_id"] = auth_user.email
+        body = dict(body)
+        body["organizer_id"] = auth_user.email
+
+        # Allow verified collaborators to view or (if co_organizer) edit a shared event via the unified gateway
         req_event_id = q_params.get("event_id") or body.get("event_id")
-        req_organizer = (q_params.get("organizer_id") or body.get("organizer_id") or "").strip().lower()
+        req_organizer = auth_user.email.strip().lower()
         detail_access_level = "owner"
-        if req_event_id and req_organizer:
+        if req_event_id:
             ev_obj = ctx.event_ctx.repository.get_by_id(req_event_id)
             if ev_obj is not None and ev_obj.organizer_id.lower() != req_organizer:
                 collab_rec = ctx.collab_ctx.repository.get_by_event_and_email(req_event_id, req_organizer)
@@ -536,7 +550,6 @@ def handle_api_request(
                 return HTTPStatus.OK, {
                     "ok": True,
                     "event": {
-                        "event_id": ev_obj.event_id,
                         "name": ev_obj.name,
                         "event_type": ev_obj.event_type,
                         "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
@@ -560,9 +573,8 @@ def handle_api_request(
                 return HTTPStatus.CREATED, {
                     "ok": True,
                     "message": "נרשמת לאירוע בהצלחה! תודה רבה.",
-                    "guest": _ser_guest(guest),
+                    "guest": _sanitize_public_guest(_ser_guest(guest)),
                     "event": {
-                        "event_id": ev_obj.event_id,
                         "name": ev_obj.name,
                         "event_type": ev_obj.event_type,
                         "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
@@ -586,6 +598,7 @@ def handle_api_request(
                     "event_type": ev_obj.event_type,
                     "event_date": ev_obj.event_date.isoformat() if hasattr(ev_obj.event_date, "isoformat") else str(ev_obj.event_date),
                 }
+            rsvp_payload["guest"] = _sanitize_public_guest(rsvp_payload["guest"])
         return status, rsvp_payload
 
     if path.startswith("/api/guests"):
@@ -607,17 +620,40 @@ def handle_api_request(
                 user_email = ""
         return handle_tasks_api_request(ctx.task_ctx, method, path, q_params, body, user_email)
 
-    # Delegate /api/collaboration/* to Module 3 (Event Collaboration)
+    # Delegate /api/collaboration/* to Module 3 (Event Collaboration) – strictly authenticated & ownership-checked
     if path.startswith("/api/collaboration"):
-        if token and ("email" not in q_params or not body.get("owner_organizer_id")):
-            try:
-                auth_user = ctx.get_cached_authenticated_user(token)
-                q_params.setdefault("email", auth_user.email)
-                if not body.get("owner_organizer_id"):
-                    body = dict(body)
-                    body["owner_organizer_id"] = auth_user.email
-            except AuthenticationError:
-                pass
+        if path == "/api/collaboration/dev-emails":
+            if not is_dev_outbox_enabled():
+                return HTTPStatus.FORBIDDEN, {
+                    "ok": False,
+                    "error": "תיבת ההודעות למפתחים מושבתת בסביבה זו (EVENTO_DEV_OUTBOX=false).",
+                }
+            return handle_collaboration_api_request(ctx.collab_ctx, method, path, q_params, body)
+
+        if not token:
+            return HTTPStatus.UNAUTHORIZED, {"ok": False, "error": "נדרשת התחברות למערכת."}
+        try:
+            auth_user = ctx.get_cached_authenticated_user(token)
+        except AuthenticationError as exc:
+            return HTTPStatus.UNAUTHORIZED, {"ok": False, "error": str(exc)}
+
+        # Always bind identity fields to the verified authenticated user
+        q_params["email"] = auth_user.email
+        q_params["requester_email"] = auth_user.email
+        body = dict(body)
+        body["owner_organizer_id"] = auth_user.email
+
+        # Enforce event ownership for mutating collaborator actions and event access for listing
+        if method == "POST" and path in ("/api/collaboration/add", "/api/collaboration/remove"):
+            target_ev_id = str(body.get("event_id") or "").strip()
+            ev_obj = ctx.event_ctx.repository.get_by_id(target_ev_id) if target_ev_id else None
+            if ev_obj is None or ev_obj.organizer_id.lower() != auth_user.email.lower():
+                return HTTPStatus.FORBIDDEN, {"ok": False, "error": "רק בעל האירוע יכול לנהל שותפים לאירוע זה."}
+        elif method == "GET" and path == "/api/collaboration/list":
+            target_ev_id = str(q_params.get("event_id") or "").strip()
+            if not target_ev_id or ctx.event_access_level(target_ev_id, auth_user.email) is None:
+                return HTTPStatus.FORBIDDEN, {"ok": False, "error": "אין לך הרשאה לצפות בשותפים של אירוע זה."}
+
         status, collab_payload = handle_collaboration_api_request(
             ctx.collab_ctx, method, path, q_params, body
         )
@@ -837,11 +873,13 @@ def create_request_handler(ctx: UserAccountsAppContext):
             return "gzip" in (self.headers.get("Accept-Encoding") or "").lower()
 
         def _send_json(self, status_code: int, payload: Dict[str, Any]) -> None:
-            raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+            raw = json.dumps(payload, ensure_ascii=False, allow_nan=False).encode("utf-8")
             use_gzip = len(raw) > 1024 and self._accepts_gzip()
             body_bytes = gzip.compress(raw, compresslevel=5) if use_gzip else raw
             self.send_response(status_code)
             self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
             if use_gzip:
                 self.send_header("Content-Encoding", "gzip")
                 self.send_header("Vary", "Accept-Encoding")
@@ -906,9 +944,20 @@ def create_request_handler(ctx: UserAccountsAppContext):
             query_params = {k: v[0] for k, v in raw_qs.items() if v}
 
             if path.startswith("/api/"):
-                status, payload = handle_api_request(
-                    ctx, "GET", path, {}, self._extract_bearer_token(), query_params
-                )
+                try:
+                    status, payload = handle_api_request(
+                        ctx, "GET", path, {}, self._extract_bearer_token(), query_params
+                    )
+                except SupabaseError:
+                    status, payload = HTTPStatus.SERVICE_UNAVAILABLE, {
+                        "ok": False,
+                        "error": "שגיאת תקשורת מול מסד הנתונים. נסה שוב בעוד רגע.",
+                    }
+                except Exception:
+                    status, payload = HTTPStatus.INTERNAL_SERVER_ERROR, {
+                        "ok": False,
+                        "error": "שגיאת שרת פנימית.",
+                    }
                 self._send_json(status, payload)
                 return
 
@@ -941,17 +990,44 @@ def create_request_handler(ctx: UserAccountsAppContext):
             parsed = urlparse(self.path)
             raw_qs = parse_qs(parsed.query)
             query_params = {k: v[0] for k, v in raw_qs.items() if v}
-            length = int(self.headers.get("Content-Length", "0"))
-            raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "כותרת Content-Length אינה תקינה."})
+                return
+            if length < 0:
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "כותרת Content-Length אינה תקינה."})
+                return
+            if length > MAX_REQUEST_BODY_BYTES:
+                self._send_json(
+                    HTTPStatus.REQUEST_ENTITY_TOO_LARGE,
+                    {"ok": False, "error": "גודל הבקשה חורג מהמותר (מקסימום 4MB)."},
+                )
+                return
+            raw_body = self.rfile.read(length).decode("utf-8", errors="replace") if length > 0 else "{}"
             try:
                 body = json.loads(raw_body) if raw_body else {}
             except json.JSONDecodeError:
                 self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "JSON לא תקין."})
                 return
+            if not isinstance(body, dict):
+                self._send_json(HTTPStatus.BAD_REQUEST, {"ok": False, "error": "גוף הבקשה חייב להיות אובייקט JSON."})
+                return
 
-            status, payload = handle_api_request(
-                ctx, "POST", parsed.path, body, self._extract_bearer_token(), query_params
-            )
+            try:
+                status, payload = handle_api_request(
+                    ctx, "POST", parsed.path, body, self._extract_bearer_token(), query_params
+                )
+            except SupabaseError:
+                status, payload = HTTPStatus.SERVICE_UNAVAILABLE, {
+                    "ok": False,
+                    "error": "שגיאת תקשורת מול מסד הנתונים. נסה שוב בעוד רגע.",
+                }
+            except Exception:
+                status, payload = HTTPStatus.INTERNAL_SERVER_ERROR, {
+                    "ok": False,
+                    "error": "שגיאת שרת פנימית.",
+                }
             self._send_json(status, payload)
 
         def log_message(self, format: str, *args: Any) -> None:

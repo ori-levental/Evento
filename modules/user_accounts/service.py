@@ -92,6 +92,8 @@ class UserAccountService:
         """
         if not email or not password:
             raise AuthenticationError("יש להזין אימייל וסיסמה.")
+        if len(password) > 128:
+            raise AuthenticationError("אימייל או סיסמה שגויים.")
 
         user = self.repository.get_by_email(email.strip().lower())
 
