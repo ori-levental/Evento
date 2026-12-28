@@ -1,8 +1,8 @@
 """
 Standalone HTTP Server & JSON API for the unified Evento Frontend:
-- Module 1: User Accounts (Epic 1 -> /api/auth/*)
-- Module 2: Core Event Management (Epic 2 -> /api/events/*)
-- Module 3: Event Collaboration (Epic 10 -> /api/collaboration/*)
+- Module 1: User Accounts (/api/auth/*)
+- Module 2: Core Event Management (/api/events/*)
+- Module 3: Event Collaboration (/api/collaboration/*)
 
 Each backend module remains 100% isolated in its own package and SQLite database,
 while this HTTP server routes requests to the respective module handler and serves the unified SPA frontend.
@@ -162,8 +162,8 @@ def serialize_user(user: User) -> Dict[str, Any]:
 
 class UserAccountsAppContext:
     """
-    Holds the isolated services for User Accounts (Epic 1), Event Management (Epic 2),
-    and Event Collaboration (Epic 10), plus a shared dev email outbox for the UI panel.
+    Holds the isolated services for User Accounts, Event Management,
+    and Event Collaboration, plus a shared dev email outbox for the UI panel.
     """
 
     def __init__(
@@ -272,7 +272,7 @@ class UserAccountsAppContext:
             context_provider=self.build_ai_event_context,
         )
 
-        # Module 6: Guest Management & Public RSVP Portal (Epics #1 & #21)
+        # Module 6: Guest Management & Public RSVP Portal
         self.guest_ctx = GuestManagementAppContext(
             repository=guest_repository or (
                 SupabaseGuestRepository(sb_client) if sb_client is not None else SQLiteGuestRepository(data_path("evento_guests.db"))
@@ -280,7 +280,7 @@ class UserAccountsAppContext:
             access_checker=self.event_access_level,
         )
 
-        # Module 7: Event Task Management (Epic #11)
+        # Module 7: Event Task Management
         self.task_ctx = TaskManagementAppContext(
             repository=task_repository or (
                 SupabaseTaskRepository(sb_client) if sb_client is not None else SQLiteTaskRepository(data_path("evento_tasks.db"))

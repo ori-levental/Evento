@@ -1,6 +1,5 @@
 """
-Shared Cloud Database layer backed by Supabase PostgREST HTTPS API
-(Stage 3 / Epic #458 – zero external pip dependencies).
+Shared Cloud Database layer backed by Supabase PostgREST HTTPS API (zero external pip dependencies).
 """
 
 from .client import SupabaseError, SupabaseRestClient, is_supabase_configured

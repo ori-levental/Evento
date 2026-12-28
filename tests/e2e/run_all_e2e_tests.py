@@ -1,5 +1,5 @@
 """
-Stage 5 (שלב ה') Master E2E Test Runner:
+Master E2E Test Runner:
 Executes all 10 Playwright System / Integration tests against the running Evento site
 and prints a dated pass/fail summary report.
 """
@@ -17,7 +17,7 @@ def main() -> int:
     target_url = os.environ.get("EVENTO_E2E_URL", "http://localhost:8080")
 
     print("=" * 68)
-    print(f"Evento Stage 5 E2E Test Suite (Playwright) - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
+    print(f"Evento E2E Test Suite (Playwright) - {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
     print(f"Target URL: {target_url}")
     print(f"Discovered {len(test_files)} E2E test files")
     print("=" * 68)

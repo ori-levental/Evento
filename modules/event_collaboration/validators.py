@@ -1,5 +1,5 @@
 """
-Validation rules for the standalone Event Collaboration module (Epic 10).
+Validation rules for the standalone Event Collaboration module.
 Zero dependencies on other project modules.
 """
 

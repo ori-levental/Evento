@@ -1,5 +1,5 @@
 """
-Cryptographic security utilities for the User Accounts module (Epic 1).
+Cryptographic security utilities for the User Accounts module.
 Implements one-way salted hashing (PBKDF2-HMAC-SHA256), secure reset code generation,
 and cryptographic session token generation.
 """

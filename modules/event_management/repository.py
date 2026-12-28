@@ -1,5 +1,5 @@
 """
-Repository layer for the standalone Core Event Management module (Epic 2).
+Repository layer for the standalone Core Event Management module.
 Provides In-Memory and SQLite implementations with zero dependencies on other modules.
 """
 

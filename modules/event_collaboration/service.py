@@ -1,5 +1,5 @@
 """
-Business logic service for the standalone Event Collaboration module (Epic 10).
+Business logic service for the standalone Event Collaboration module.
 Enables event owners to share events with additional registered organizers,
 list collaborators, check shared access, and revoke access.
 Zero dependencies on other project modules.
@@ -34,7 +34,7 @@ def default_console_email_sender(recipient_email: str, subject: str, body: str) 
 
 class EventCollaborationService:
     """
-    Standalone service for Event Collaboration (Epic 10).
+    Standalone service for Event Collaboration.
     Completely decoupled from other Evento modules.
     """
 

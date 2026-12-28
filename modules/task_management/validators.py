@@ -1,5 +1,5 @@
 """
-Input validation for Event Task Management (Epic #11).
+Input validation for Event Task Management.
 """
 
 from datetime import date

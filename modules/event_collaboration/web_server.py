@@ -1,5 +1,5 @@
 """
-Standalone HTTP Server & JSON API for the Event Collaboration module (Epic 10).
+Standalone HTTP Server & JSON API for the Event Collaboration module.
 Uses only Python's standard library (http.server, json, os) for zero external dependencies.
 Serves both the REST API (/api/collaboration/*) and the Event Collaboration Frontend UI.
 """

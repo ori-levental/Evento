@@ -1,6 +1,6 @@
 """
 Input validation, read-only guardrails, and off-topic / prompt-injection filtering
-for the AI Assistant module (Feature #437, User Story #438).
+for the AI Assistant module.
 """
 
 import re

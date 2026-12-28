@@ -1,5 +1,5 @@
 """
-Standalone HTTP Server & JSON API for the Core Event Management module (Epic 2).
+Standalone HTTP Server & JSON API for the Core Event Management module.
 Uses only Python's standard library (http.server, json, os) for zero external dependencies.
 Serves both the REST API (/api/events/*) and the Event Management Frontend UI.
 """

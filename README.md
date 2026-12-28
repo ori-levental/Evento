@@ -16,21 +16,21 @@
 
 ## Core Modules & Capabilities
 
-1. **`modules/user_accounts/` – User Accounts & Security (Epic #1)**
+1. **`modules/user_accounts/` – User Accounts & Security**
    - Email/password registration and login with strong password validation (`8+` chars, uppercase, digit, special character) and `PBKDF2-HMAC-SHA256` salted hashing.
    - Session management (`UserSession`), secure logout, forgot-password 6-digit email recovery, direct profile name updates, and two-step email-verified credential changes / account deletion.
-2. **`modules/event_management/` – Core Event Management (Epic #2)**
-   - Create, view (`Events Dashboard` & `Event Overview`), edit, and delete multiple events per organizer in strict isolation (**Objective 1.1**).
-3. **`modules/event_collaboration/` – Event Collaboration (Epic #10)**
+2. **`modules/event_management/` – Core Event Management**
+   - Create, view (`Events Dashboard` & `Event Overview`), edit, and delete multiple events per organizer in strict isolation.
+3. **`modules/event_collaboration/` – Event Collaboration**
    - Share events with registered collaborators as `co_organizer` (edit access) or `viewer` (read-only), with automated email notifications and access control checks.
-4. **`modules/vendor_management/` – Vendor & Payment Tracking (Epic #467)**
+4. **`modules/vendor_management/` – Vendor & Payment Tracking**
    - Manage event vendors by category (`Venue`, `Catering`, `Photography`, `Music`, `Decoration`, `Other`), collect optional-contact quotes, select chosen vendors (`is_selected`) to include in live budget totals, and track deposits and payment statuses (`not_paid` / `deposit_paid` / `fully_paid`).
-5. **`modules/ai_assistant/` – Context-Aware AI Planning Assistant (Epics #31 & #116, Feature #437, US #438)**
+5. **`modules/ai_assistant/` – Context-Aware AI Planning Assistant**
    - Live **Google Gemini REST API** integration (`gemini-3.5-flash-lite` / `gemini-3.8-flash`) with automatic fallback to an offline `ContextAwareRuleEngine`.
    - Enforces **3 protection layers**: local off-topic & prompt-injection filtering (0 LLM tokens spent), strict **Read-Only** advisory guardrails + history scrubbing, and per-user sliding-window rate limiting (`HTTP 429`).
-6. **`modules/guest_management/` – Guest List, Excel/CSV Import & Split-Party RSVP Portal (Epics #1 & #21)**
+6. **`modules/guest_management/` – Guest List, Excel/CSV Import & Split-Party RSVP Portal**
    - Guest CRUD, inline split-party RSVP editing, duplicate contact protection, debounced live search/status filtering, capacity overflow alerts, zero-dependency **Excel (`.xlsx`) & CSV import/export**, and a **Public Guest RSVP Portal** (`/?rsvp=<token>`) requiring no login with per-invitation `max_guests` (finite or unlimited) and split `attending` / `maybe` / `declined` counts.
-7. **`modules/task_management/` – Event Task Management (Epic #11)**
+7. **`modules/task_management/` – Event Task Management**
    - Create, prioritize (`low` / `medium` / `high`), filter, and track event tasks (`todo` / `in_progress` / `done`) with live completion percentage.
 
 ---
@@ -86,9 +86,8 @@ Enento/
 ├── docker/
 │   ├── backend/Dockerfile         # Python 3.12 API server image (zero pip deps)
 │   ├── frontend/                  # Nginx reverse-proxy + SPA static files
-│   └── e2e/Dockerfile             # Playwright Python image for Stage 5 E2E suite
+│   └── e2e/Dockerfile             # Playwright Python image for E2E test suite
 ├── docs/
-│   ├── azure_devops_backlog_ori.md
 │   └── supabase_schema.sql        # One-click PostgreSQL schema + service_role GRANTs
 ├── modules/
 │   ├── user_accounts/             # Module 1 + Unified Gateway & SPA Frontend
@@ -101,7 +100,7 @@ Enento/
 │   └── supabase_db/               # Cloud DB PostgREST client & 7 repo adapters
 ├── tests/
 │   ├── test_*.py                  # 62 automated Unit & API tests (zero network)
-│   └── e2e/                       # 10 Stage 5 Playwright E2E tests + runner
+│   └── e2e/                       # 10 Playwright E2E tests + runner
 │       ├── test_01_*.py .. test_10_*.py
 │       └── run_all_e2e_tests.py
 ├── .github/workflows/ci.yml       # Automated Unit, API, Docker & Playwright CI
@@ -171,7 +170,7 @@ All integrations below are optional and configured solely in your local `.env` f
 docker compose --profile test run --build --rm tests
 ```
 
-### 2. Stage 5 System / Integration E2E Tests via Docker Compose (10 Playwright Tests)
+### 2. System / Integration E2E Tests via Docker Compose (10 Playwright Tests)
 Runs all 10 browser E2E test files (`tests/e2e/test_01_*.py` – `test_10_*.py`) via `tests/e2e/run_all_e2e_tests.py` against the live Dockerized `frontend` + `backend` containers:
 ```powershell
 docker compose up --build -d
@@ -204,7 +203,7 @@ Test suites included:
 ## CI/CD & Git Workflow
 * **GitHub Actions (`.github/workflows/ci.yml`):** Every Pull Request to `master` automatically executes:
   1. All **62 Unit & API tests** on Python 3.12 with a coverage report.
-  2. Full **Docker Compose build**, Nginx smoke test, in-container unit test suite, and all **10 Playwright Stage 5 E2E tests**.
+  2. Full **Docker Compose build**, Nginx smoke test, in-container unit test suite, and all **10 Playwright E2E tests**.
   3. **GitGuardian** secret scanning.
 * **Branching & Azure Boards Policy:** No direct pushes to `master`. Every task is developed on a dedicated branch (`feature/*`, `fix/*`, `perf/*`, `docs/*`), commits and PRs reference Azure DevOps Work Items (`AB#<id>`, `Fixes AB#<id>`), and merges require passing CI.
 

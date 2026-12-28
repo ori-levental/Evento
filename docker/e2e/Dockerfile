@@ -1,4 +1,4 @@
-# Stage 5 (שלב ה') Playwright E2E test runner image
+# Playwright E2E test runner image
 FROM mcr.microsoft.com/playwright/python:v1.49.0-noble
 
 WORKDIR /app

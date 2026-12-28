@@ -1810,13 +1810,13 @@ async function deleteVendor(vendorId) {
 }
 
 /* ==========================================================
-   AI PLANNING ASSISTANT (MODULE 5 - EPICS #31 & #116, US #438)
+   AI PLANNING ASSISTANT (MODULE 5)
    ========================================================== */
 
 let cachedAiMessages = [];
 
 /* ==========================================================
-   GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6 - EPICS #1 & #21)
+   GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6)
    ========================================================== */
 
 const RSVP_LABELS = {
@@ -2468,7 +2468,7 @@ async function handleSubmitPublicRsvp(event) {
 }
 
 /* ==========================================================
-   EVENT TASK MANAGEMENT (MODULE 7 - EPIC #11)
+   EVENT TASK MANAGEMENT (MODULE 7)
    ========================================================== */
 
 const TASK_STATUS_LABELS = { todo: "לביצוע", in_progress: "בתהליך", done: "הושלם" };
@@ -2827,7 +2827,7 @@ async function deleteFromOverview() {
 }
 
 /* ==========================================================
-   EVENT COLLABORATION HANDLERS (MODULE 3 - EPIC 10, ארגון משותף)
+   EVENT COLLABORATION HANDLERS (MODULE 3 - ארגון משותף)
    ========================================================== */
 
 function openCollabForEventId(eventId) {

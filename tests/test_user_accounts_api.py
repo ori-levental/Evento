@@ -99,7 +99,7 @@ class TestUserAccountsWebAPI(unittest.TestCase):
         self.assertEqual(status, HTTPStatus.OK)
         self.assertEqual(email_res["user"]["email"], "yisrael.new@example.com")
 
-        # 5. Unified Events API via authenticated session (Epic 2 inside Unified Server)
+        # 5. Unified Events API via authenticated session (inside Unified Server)
         status, create_ev_res = handle_api_request(
             self.ctx,
             "POST",
@@ -126,7 +126,7 @@ class TestUserAccountsWebAPI(unittest.TestCase):
         self.assertEqual(len(list_ev_res["events"]), 1)
         created_event_id = create_ev_res["event"]["event_id"]
 
-        # 6. Unified Collaboration API (Epic 10 inside Unified Server)
+        # 6. Unified Collaboration API (inside Unified Server)
         status, add_collab_res = handle_api_request(
             self.ctx,
             "POST",
