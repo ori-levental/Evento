@@ -1,6 +1,6 @@
 """
 Unit & Unified API tests for Module 6 (Guest Management & Public RSVP Portal)
-and Module 7 (Event Task Management) – Epics #1, #11, #21.
+and Module 7 (Event Task Management).
 """
 
 import os

@@ -1,5 +1,5 @@
 """
-Unit & Unified API tests for Stage 5 logical integrity & security improvements:
+Unit & Unified API tests for logical integrity & security improvements:
 1. Email change automatically migrates event ownership & collaboration links.
 2. Cascading delete removes dependent vendors, guests, tasks, collaborators, and AI history
    when an event or user account is deleted.

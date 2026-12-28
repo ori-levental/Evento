@@ -1,5 +1,5 @@
 """
-Unit tests for the standalone User Accounts module (Epic 1).
+Unit tests for the standalone User Accounts module.
 Tests registration validation (first_name, last_name, email, password),
 one-way password encryption, login via email & password, and forgot-password email code recovery.
 """

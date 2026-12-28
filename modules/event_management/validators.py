@@ -1,5 +1,5 @@
 """
-Input validation rules for the standalone Core Event Management module (Epic 2).
+Input validation rules for the standalone Core Event Management module.
 Zero dependencies on other project modules.
 """
 
@@ -39,7 +39,7 @@ def validate_event_data(
     expected_attendees: int,
 ) -> date:
     """
-    Validates all required event fields for Scenario 1 & Objective 1.1.
+    Validates all required event fields.
     Returns the parsed `date` object or raises `EventValidationError`.
     """
     errors: List[str] = []

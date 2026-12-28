@@ -1,5 +1,5 @@
 """
-Domain models for Guest Management & Public RSVP Portal (Epics #1 & #21).
+Domain models for Guest Management & Public RSVP Portal.
 """
 
 from dataclasses import dataclass, field

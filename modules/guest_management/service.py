@@ -1,5 +1,5 @@
 """
-Business logic for Guest Management & Public Guest RSVP Portal (Epics #1 & #21).
+Business logic for Guest Management & Public Guest RSVP Portal.
 Access control is injected via `access_checker` for Zero Backend Coupling.
 """
 
@@ -259,7 +259,7 @@ class GuestManagementService:
             "guests": imported,
         }
 
-    # ---------- Public Guest RSVP Portal (No login required — Epic #21) ----------
+    # ---------- Public Guest RSVP Portal (No login required) ----------
     def get_public_rsvp(self, rsvp_token: str) -> Guest:
         token = (rsvp_token or "").strip()
         if not token:

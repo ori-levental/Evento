@@ -1,5 +1,5 @@
 """
-Input validation rules for the User Accounts module (Epic 1).
+Input validation rules for the User Accounts module.
 Enforces registration fields (first_name, last_name, email) and password policy:
 - At least 8 characters
 - At least 1 uppercase letter

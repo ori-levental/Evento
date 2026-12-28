@@ -1,5 +1,5 @@
 """
-Repository layer for the standalone Event Collaboration module (Epic 10).
+Repository layer for the standalone Event Collaboration module.
 Provides In-Memory and SQLite implementations with zero dependencies on other modules.
 """
 

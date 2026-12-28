@@ -1,7 +1,7 @@
 """
-Unit tests for the standalone Core Event Management module (Epic 2).
-Tests creating, viewing, updating, and deleting multiple events independently
-(Objective 1.1 Success Criteria), using Israel Israeli persona.
+Unit tests for the standalone Core Event Management module.
+Tests creating, viewing, updating, and deleting multiple events independently,
+using the Israel Israeli persona.
 """
 
 import os
@@ -29,7 +29,6 @@ class TestEventManagementModule(unittest.TestCase):
 
     def test_objective_1_1_create_two_events_update_and_delete_one_independently(self) -> None:
         """
-        Objective 1.1 Success Criteria:
         'A user can create two different events, update their details, and delete one without affecting the other.'
         """
         # 1. Create two different events for Israel Israeli

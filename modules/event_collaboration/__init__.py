@@ -1,5 +1,5 @@
 """
-Standalone Event Collaboration package (Epic 10).
+Standalone Event Collaboration package.
 Zero dependencies on other project modules.
 """
 

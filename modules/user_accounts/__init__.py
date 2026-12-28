@@ -1,5 +1,5 @@
 """
-Standalone User Accounts package (Epic 1).
+Standalone User Accounts package.
 Zero dependencies on other project modules.
 """
 

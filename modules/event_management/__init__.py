@@ -1,5 +1,5 @@
 """
-Standalone Core Event Management package (Epic 2).
+Standalone Core Event Management package.
 Zero dependencies on other project modules.
 """
 

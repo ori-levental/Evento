@@ -1,5 +1,5 @@
 /* ==========================================================
-   EVENT COLLABORATION HANDLERS (MODULE 3 - EPIC 10, ארגון משותף)
+   EVENT COLLABORATION HANDLERS (MODULE 3 - ארגון משותף)
    ========================================================== */
 
 function openCollabForEventId(eventId) {

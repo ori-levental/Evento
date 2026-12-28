@@ -1,6 +1,5 @@
 """
-Standalone Context-Aware AI Planning Assistant package
-(Epics #31 & #116, Feature #437, User Story #438).
+Standalone Context-Aware AI Planning Assistant package.
 Zero dependencies on other project modules.
 """
 

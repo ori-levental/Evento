@@ -1,11 +1,11 @@
 /* ==========================================================
-   AI PLANNING ASSISTANT (MODULE 5 - EPICS #31 & #116, US #438)
+   AI PLANNING ASSISTANT (MODULE 5)
    ========================================================== */
 
 let cachedAiMessages = [];
 
 /* ==========================================================
-   GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6 - EPICS #1 & #21)
+   GUEST MANAGEMENT & PUBLIC RSVP (MODULE 6)
    ========================================================== */
 
 const RSVP_LABELS = {

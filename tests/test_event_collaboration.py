@@ -1,5 +1,5 @@
 """
-Unit tests for the standalone Event Collaboration module (Epic 10).
+Unit tests for the standalone Event Collaboration module.
 Tests sharing an event with co-organizers, checking shared access, and removing collaborators.
 Uses Israel Israeli persona.
 """

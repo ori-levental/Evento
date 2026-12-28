@@ -1,6 +1,5 @@
 """
-Standalone Guest Management & Public RSVP Portal package
-(Epics #1 & #21, User Scenarios 2 & 6).
+Standalone Guest Management & Public RSVP Portal package.
 Zero dependencies on other project modules.
 """
 

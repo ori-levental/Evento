@@ -1,5 +1,5 @@
 """
-Shared helpers for Stage 5 (שלב ה') Playwright System / Integration E2E tests.
+Shared helpers for Playwright System / Integration E2E tests.
 """
 
 import os
