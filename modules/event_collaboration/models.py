@@ -1,5 +1,5 @@
 """
-Data models for the standalone Event Collaboration module (Epic 10).
+Data models for the standalone Event Collaboration module.
 Enables sharing an event with additional registered organizers.
 Zero dependencies on other project modules.
 """

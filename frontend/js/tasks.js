@@ -1,5 +1,5 @@
 /* ==========================================================
-   EVENT TASK MANAGEMENT (MODULE 7 - EPIC #11)
+   EVENT TASK MANAGEMENT (MODULE 7)
    ========================================================== */
 
 const TASK_STATUS_LABELS = { todo: "לביצוע", in_progress: "בתהליך", done: "הושלם" };

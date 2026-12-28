@@ -1,6 +1,5 @@
 """
-Unit tests for the standalone Context-Aware AI Planning Assistant module
-(Epics #31 & #116, Feature #437, User Story #438).
+Unit tests for the standalone Context-Aware AI Planning Assistant module.
 """
 
 import os

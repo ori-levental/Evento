@@ -1,5 +1,5 @@
 """
-Business logic for Event Task Management (Epic #11).
+Business logic for Event Task Management.
 Access control is injected via `access_checker` for Zero Backend Coupling.
 """
 

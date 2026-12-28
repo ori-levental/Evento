@@ -1,5 +1,5 @@
 """
-JSON API handler for the Event Collaboration module (Epic 10).
+JSON API handler for the Event Collaboration module.
 Invoked exclusively via the authenticated Evento API Gateway (`gateway/server.py`).
 """
 

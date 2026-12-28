@@ -1,5 +1,5 @@
 """
-Data models for the standalone User Accounts module (Epic 1).
+Data models for the standalone User Accounts module.
 Zero dependencies on other project modules.
 """
 

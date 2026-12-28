@@ -1,4 +1,4 @@
-"""E2E Test 05: Multi-event isolation (Objective 1.1) – create two events, delete one, keep the other."""
+"""E2E Test 05: Multi-event isolation – create two events, delete one, keep the other."""
 
 from playwright.sync_api import sync_playwright
 

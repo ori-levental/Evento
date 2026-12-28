@@ -1,5 +1,5 @@
 """
-Domain models for Event Task Management (Epic #11).
+Domain models for Event Task Management.
 """
 
 from dataclasses import dataclass, field

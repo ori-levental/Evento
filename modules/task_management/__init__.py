@@ -1,5 +1,5 @@
 """
-Standalone Event Task Management package (Epic #11, User Scenario 3).
+Standalone Event Task Management package.
 Zero dependencies on other project modules.
 """
 

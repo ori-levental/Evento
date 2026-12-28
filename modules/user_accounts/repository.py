@@ -1,5 +1,5 @@
 """
-Repository layer for the User Accounts module (Epic 1).
+Repository layer for the User Accounts module.
 Provides isolated storage (In-Memory and SQLite implementations) with zero external dependencies.
 Stores first_name, last_name, email, one-way password hash/salt, reset codes, and user sessions.
 """

@@ -376,7 +376,7 @@ class ContextAwareRuleEngine:
                 "איני עונה על שאלות כלליות כגון מתמטיקה, מתכונים, תכנות או טריוויה."
             )
 
-        # 3. Enforce read-only AI constraint (Section 6.5 of Project Initiation)
+        # 3. Enforce read-only AI constraint
         if is_mutating_request(prompt):
             return (
                 "לתשומת לבך: עוזר ה-AI של Evento פועל במצב קריאה והמלצה בלבד (Read-Only) "

@@ -1,5 +1,5 @@
 """
-JSON API handler for the Core Event Management module (Epic 2).
+JSON API handler for the Core Event Management module.
 Invoked exclusively via the authenticated Evento API Gateway (`gateway/server.py`).
 """
 

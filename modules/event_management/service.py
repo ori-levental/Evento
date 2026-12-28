@@ -1,5 +1,5 @@
 """
-Business logic service for the standalone Core Event Management module (Epic 2).
+Business logic service for the standalone Core Event Management module.
 Supports creating, viewing, editing, and deleting multiple events per organizer.
 Zero dependencies on other project modules.
 """
@@ -23,7 +23,7 @@ class EventPermissionError(Exception):
 
 class EventManagementService:
     """
-    Standalone service for Core Event Management (Epic 2).
+    Standalone service for Core Event Management.
     Completely decoupled from other Evento modules.
     """
 

@@ -1,5 +1,5 @@
 """
-Data models for the standalone Core Event Management module (Epic 2).
+Data models for the standalone Core Event Management module.
 Zero dependencies on other project modules.
 """
 
@@ -16,8 +16,8 @@ def _default_public_token() -> str:
 @dataclass
 class Event:
     """
-    Represents a private event in Evento (Epic 2 - Core Event Management).
-    Matches Scenario 1 & Objective 1.1 required fields:
+    Represents a private event in Evento.
+    Required fields:
     - event_id: Unique event identifier
     - organizer_id: Identifier of the event organizer (decoupled string ID)
     - name: Event name

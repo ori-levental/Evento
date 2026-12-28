@@ -1,4 +1,4 @@
-"""E2E Test 07: Guest Management & Public RSVP Portal without login (Epics #1 & #21)."""
+"""E2E Test 07: Guest Management & Public RSVP Portal without login."""
 
 import re
 from playwright.sync_api import sync_playwright

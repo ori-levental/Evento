@@ -1,5 +1,5 @@
 """
-Business logic service for the User Accounts module (Epic 1).
+Business logic service for the User Accounts module.
 Handles registration (first_name, last_name, email, password), one-way password encryption,
 login via email & password, session management & logout, and 'Forgot Password' email code recovery.
 """
@@ -33,7 +33,7 @@ def default_console_email_sender(recipient_email: str, subject: str, body: str) 
 
 class UserAccountService:
     """
-    Standalone service for User Accounts (Epic 1).
+    Standalone service for User Accounts.
     Completely decoupled from other Evento modules.
     """
 
